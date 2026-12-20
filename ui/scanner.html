@@ -28,7 +28,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body {
-  background: var(--bg); color: var(--fg); font: 15px/1.35 var(--body);
+  background: var(--bgimg, none), var(--bg); background-attachment: var(--bgatt, scroll); color: var(--fg); font: 15px/1.35 var(--body);
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 0 calc(76px + env(safe-area-inset-bottom, 0px));
@@ -57,7 +57,7 @@ button { cursor: pointer; }
 
 /* страницы и карточки */
 .page { display: grid; gap: 12px; }
-.card { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 14px; min-width: 0; }
+.card { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 14px; min-width: 0; box-shadow: var(--glow, none); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .sub { color: var(--dim); font-size: 12px; margin-top: 6px; }
 .sub b { color: var(--fg); font-weight: 600; }
@@ -168,6 +168,36 @@ canvas.chart { display: block; width: 100%; height: 190px; margin-top: 10px; }
 .dtc[data-hl="1"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .dtcg { margin: 12px 0 2px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
 #lights .lt[data-k="bad"] { cursor: pointer; }
+
+/* стили оформления */
+.skins { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (orientation: landscape) { .skins { grid-template-columns: repeat(4, 1fr); } }
+.skins button { border: 1px solid var(--line); background: var(--s2); border-radius: 14px; padding: 8px; display: grid; gap: 7px; text-align: left; font-size: 13px; color: var(--fg); }
+.skins button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+.skins .sk { height: 54px; border-radius: 9px; display: flex; align-items: center; gap: 8px; padding: 0 9px; border: 1px solid rgba(128,128,128,.25); overflow: hidden; }
+.skins .sk i { width: 34px; height: 34px; border-radius: 50%; border: 5px solid; flex: none; }
+.skins .sk b { flex: 1; display: grid; gap: 5px; }
+.skins .sk b u { display: block; height: 9px; border-radius: 4px; border: 1px solid; }
+/* снимки, аналитика */
+details.snap { border-top: 1px solid var(--line); padding: 10px 0; }
+details.snap:first-child { border-top: 0; }
+details.snap summary { cursor: pointer; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; list-style: none; }
+details.snap summary::-webkit-details-marker { display: none; }
+details.snap summary time { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; grid-row: span 2; padding-top: 2px; }
+details.snap summary b { font-weight: 600; }
+details.snap summary span { color: var(--dim); font-size: 12px; }
+.snrow { display: grid; grid-template-columns: 62px 1fr 118px; gap: 10px; align-items: center; margin-top: 10px; font-size: 12px; }
+.snrow em { font-style: normal; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+.spark2 { display: block; width: 100%; height: 30px; }
+.spark2 polyline { fill: none; stroke: var(--accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.spark2 line { stroke: var(--bad); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3; }
+.mx { display: grid; grid-template-columns: 46px 1fr 104px; gap: 10px; align-items: center; padding: 6px 0; font-size: 13px; }
+.mx span { color: var(--dim); font-variant-numeric: tabular-nums; }
+.mx em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+.mxb { position: relative; height: 10px; background: var(--track); border-radius: 5px; }
+.mxb::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--dim); opacity: .6; }
+.mxb i { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--accent); }
+.mxb i.w { background: var(--warn); }
 .empty { color: var(--dim); text-align: center; padding: 22px 8px; font-size: 14px; }
 .rec { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); margin-right: 8px; animation: pulse2 1.2s infinite; }
 @keyframes pulse2 { 50% { opacity: .25; } }
@@ -313,6 +343,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   <!-- ПОЕЗДКА -->
   <section class="page" id="pg-trip" hidden>
+    <div class="seg" id="segTrip" style="margin-bottom:12px"><button data-v="now">Поездка</button><button data-v="an">Аналитика</button></div>
+    <div id="tripNow">
     <div class="stats" id="stats"></div>
     <div class="card">
       <div class="seg" id="segMetric" role="group" aria-label="Показатель">
@@ -325,6 +357,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <div class="sub" id="chartInfo"></div>
     </div>
     <div class="btns"><button class="btn danger" id="btnTripReset">Сбросить поездку</button></div>
+    </div>
+    <div id="tripAn" hidden>
+      <div class="stats" id="anSum"></div>
+      <h2>Смесь по дням</h2>
+      <div class="card"><div id="anMix"></div><div class="sub" id="anMixNote"></div></div>
+      <h2>История поездок</h2>
+      <div class="card" id="anTrips"></div>
+      <div class="btns"><button class="btn" id="btnAnCopy">Скопировать CSV</button><button class="btn danger" id="btnAnClear">Очистить аналитику</button></div>
+      <div class="sub">Поездка считается с момента, когда мотор завёлся, и заканчивается, когда он стоит заглушенным больше двух минут. Расход оценивается по длительности впрыска и оборотам: это расчёт, а не показание расходомера. Его можно подогнать под реальный: Настройки → Расход топлива.</div>
+    </div>
   </section>
 
   <!-- ЖУРНАЛ -->
@@ -337,6 +379,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         <button class="btn" id="btnCopy">Скопировать CSV</button>
       </div>
       <div class="sub">Одна строка в секунду: обороты, температура, скорость, дроссель, впрыск, зажигание, IAC, смесь, флаги.</div>
+    </div>
+    <h2 id="snapH">Снимки при ошибке</h2>
+    <div class="card" id="snapCard">
+      <div class="sub" style="margin:0 0 6px">Когда загорается CHECK, появляется детонация или включается опасный режим (перегрев, отсечка), приложение сохраняет данные за 30 секунд до события и 10 секунд после. Хранится до 15 снимков, повторные снимки не чаще раза в 30 секунд.</div>
+      <div id="snapList"></div>
     </div>
     <h2 id="dtcH">Коды ошибок Toyota (OBD-1)</h2>
     <div class="card" id="dtcCard">
@@ -377,7 +424,17 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         <div class="field"><label for="thCold">Холодный мотор до, °C</label><input type="number" id="thCold" inputmode="numeric"></div>
         <div class="field"><label for="thShift">Пора переключать, об/мин</label><input type="number" id="thShift" inputmode="numeric"></div>
         <div class="field"><label for="thCut">Отсечка, об/мин</label><input type="number" id="thCut" inputmode="numeric"></div>
+        <div class="field"><label for="thWarm">Прогрев до, °C</label><input type="number" id="thWarm" inputmode="numeric"></div>
       </div>
+    </div>
+
+    <h2>Расход топлива</h2>
+    <div class="card">
+      <div class="two">
+        <div class="field"><label for="injCc">Форсунка, см³/мин</label><input type="number" id="injCc" inputmode="numeric"></div>
+        <div class="field"><label for="fuelK">Поправка, %</label><input type="number" id="fuelK" inputmode="numeric"></div>
+      </div>
+      <small>Расход оценивается по длительности впрыска. Заправься до пробки, проедь бак и сравни с приложением: если оно показывает 8 л/100 км, а по заправке вышло 10, поставь поправку 125 %.</small>
     </div>
 
     <h2>Приборы</h2>
@@ -391,7 +448,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     <h2>Вид и сигналы</h2>
     <div class="card">
-      <div class="field"><span class="t">Тема</span><div class="seg" id="segTheme"><button data-v="auto">Авто</button><button data-v="dark">Тёмная</button><button data-v="light">Светлая</button></div></div>
+      <div class="field"><span class="t">Стиль оформления</span><div class="skins" id="skins"></div></div>
+      <div class="field"><span class="t">Тема (только для стиля «Ночь / Свет»)</span><div class="seg" id="segTheme"><button data-v="auto">Авто</button><button data-v="dark">Тёмная</button><button data-v="light">Светлая</button></div></div>
       <div class="field"><span class="t">Единицы</span>
         <div class="two"><div class="seg" id="segTemp"><button data-v="c">°C</button><button data-v="f">°F</button></div><div class="seg" id="segSpd"><button data-v="kmh">км/ч</button><button data-v="mph">миль/ч</button></div></div></div>
       <div class="field switch"><div><div class="t">Не гасить экран</div><small>Пока приложение открыто</small></div><button role="switch" id="swAwake" aria-label="Не гасить экран"></button></div>
@@ -480,7 +538,7 @@ function advise(d, now, st, c) {
   if (d.rpm >= c.thShift) return { lv: 1, text: "Пора переключать передачу" };
   if (st.warmSince && now - st.warmSince > 180000 && !d.o2loop) return { lv: 2, text: "Лямбда не в работе: проверь датчик O2" };
   if (d.o2loop && Math.abs(d.af1) > 15) return { lv: 2, text: "Смесь уходит: подсос воздуха или лямбда" };
-  if (d.ect < 70) return { lv: 1, text: "Прогрев: езди спокойно, без газа в пол" };
+  if (d.ect < (c.thWarm || 70)) return { lv: 1, text: "Прогрев: езди спокойно, без газа в пол" };
   return { lv: 0, text: "Всё в норме" };
 }
 /*ENDCORE*/
@@ -490,10 +548,11 @@ const $ = id => document.getElementById(id);
 const NATIVE = typeof window.Android !== "undefined";
 const DEF = { source: "auto", ip: "auto", port: 502, unit: 1, theme: "auto", temp: "c", spd: "kmh",
   awake: true, sound: false, vib: true, mirror: false,
-  accent: "cyan", gauges: ["ect", "tps", "inj", "ign", "af1", "iac"], orient: "auto", autoUpdate: true,
+  skin: "classic", injCc: 190, fuelK: 100, thWarm: 70,
+  accent: "auto", gauges: ["ect", "tps", "inj", "ign", "af1", "iac"], orient: "auto", autoUpdate: true,
   thDanger: 108, thHot: 100, thCold: 60, thShift: 5500, thCut: 6300 };
 let cfg = Object.assign({}, DEF);
-try { Object.assign(cfg, JSON.parse(localStorage.getItem("obd1.cfg") || "{}")); } catch (e) {}
+try { const sv = JSON.parse(localStorage.getItem("obd1.cfg") || "{}"); Object.assign(cfg, sv); if (!("skin" in sv) && sv.accent === "cyan") cfg.accent = "auto"; } catch (e) {}
 function saveCfg() { try { localStorage.setItem("obd1.cfg", JSON.stringify(cfg)); } catch (e) {} }
 
 const S = {
@@ -502,7 +561,7 @@ const S = {
   mode: "demo", link: null, lastOk: 0, regs: null,
   page: "dash", pg: 0, upd: null, metric: "rpm", win: 300, recording: false, rec: [], events: [], lastAdvText: "", lastBeep: 0,
   hist: { t: [], rpm: [], ect: [], speed: [], tps: [] },
-  trip: { t0: 0, run: 0, moving: 0, km: 0, vmax: 0, rmax: 0, tmax: -99, hot: 0, over: 0, vsum: 0 }
+  trip: { t0: 0, run: 0, moving: 0, km: 0, vmax: 0, rmax: 0, tmax: -99, hot: 0, over: 0, vsum: 0, fuel: 0 }
 };
 try { const tr = JSON.parse(localStorage.getItem("obd1.trip") || "null"); if (tr && tr.t0 !== undefined) Object.assign(S.trip, tr); } catch (e) {}
 try { const ev = JSON.parse(localStorage.getItem("obd1.ev") || "[]"); if (Array.isArray(ev)) S.events = ev.slice(0, 200); } catch (e) {}
@@ -694,18 +753,50 @@ function renderDash(d, a, live) {
   }
 }
 
-// ---------------------------------------------------------------- цвет подсветки
-const ACC = { cyan: ["#38c6d6", "#0a8795", "Бирюзовый"], blue: ["#5aa8ff", "#2467b8", "Синий"], green: ["#47c981", "#17884f", "Зелёный"],
+// ---------------------------------------------------------------- стили и цвет подсветки
+const ACC = { auto: [null, null, "Как в стиле"], cyan: ["#38c6d6", "#0a8795", "Бирюзовый"], blue: ["#5aa8ff", "#2467b8", "Синий"], green: ["#47c981", "#17884f", "Зелёный"],
   amber: ["#f2b134", "#a86a00", "Янтарный"], red: ["#ff5a4d", "#c2352c", "Красный"], violet: ["#a78bfa", "#6d4fd1", "Фиолетовый"] };
-const lightNow = () => cfg.theme === "light" || (cfg.theme === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
+const SKINS = {
+  classic: { n: "Ночь / Свет", sw: ["#0c0e11", "#13161b", "#38c6d6", "#262b34"], v: null },
+  amoled: { n: "AMOLED", sw: ["#000000", "#0b0b0b", "#3ddc97", "#242424"], v: { "--bg": "#000000", "--s1": "#0b0b0b", "--s2": "#151515", "--line": "#242424", "--track": "#1b1b1b", "--fg": "#f4f4f4", "--dim": "#8b8b8b", "--accent": "#3ddc97" } },
+  carbon: { n: "Карбон", sw: ["#0b0b0c", "#18181a", "#ff7a1a", "#2c2c31"], v: { "--bg": "#0b0b0c", "--s1": "#161618", "--s2": "#1f1f22", "--line": "#2c2c31", "--track": "#27272b", "--fg": "#efefef", "--dim": "#94949c", "--accent": "#ff7a1a",
+    "--bgimg": "repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 7px)" } },
+  neon: { n: "Неон", sw: ["#09061a", "#150e33", "#19f0ff", "#35256f"], v: { "--bg": "#09061a", "--s1": "#130c2e", "--s2": "#1d1442", "--line": "#35256f", "--track": "#241a52", "--fg": "#f5efff", "--dim": "#a091d6", "--accent": "#19f0ff",
+    "--ok": "#46ffa6", "--warn": "#ffd23f", "--bad": "#ff3d81", "--cold": "#7d8bff",
+    "--bgimg": "radial-gradient(800px 480px at 90% -8%, rgba(255,47,214,.20), transparent 62%), radial-gradient(700px 460px at -10% 108%, rgba(25,240,255,.14), transparent 60%)", "--bgatt": "fixed",
+    "--glow": "0 0 0 1px rgba(25,240,255,.06), 0 0 22px rgba(150,60,255,.14)" } },
+  retro: { n: "Ретро Toyota", sw: ["#0e0a06", "#18120b", "#ff9d1c", "#3a2b1a"], v: { "--bg": "#0e0a06", "--s1": "#17110a", "--s2": "#211810", "--line": "#3a2b1a", "--track": "#2b2014", "--fg": "#ffd596", "--dim": "#a8824f", "--accent": "#ff9d1c",
+    "--ok": "#b6d95b", "--cold": "#79b8ff", "--disp": "ui-monospace, \"SF Mono\", \"Roboto Mono\", \"Courier New\", monospace" } },
+  sunset: { n: "Закат", sw: ["#1a0b2e", "#2b1442", "#ff8a5c", "#4a2a63"], v: { "--bg": "#1a0b2e", "--s1": "#27133d", "--s2": "#351b4e", "--line": "rgba(255,170,150,.20)", "--track": "rgba(255,255,255,.10)", "--fg": "#fff1e6", "--dim": "#c9a0b8", "--accent": "#ff8a5c",
+    "--bgimg": "linear-gradient(180deg, #1a0b2e 0%, #3a1450 42%, #7a2a4a 78%, #b4472f 100%)", "--bgatt": "fixed" } },
+  forest: { n: "Лес", sw: ["#08120e", "#0f1c17", "#7bd88f", "#234034"], v: { "--bg": "#08120e", "--s1": "#0f1c17", "--s2": "#16271f", "--line": "#234034", "--track": "#1b2f26", "--fg": "#e6f1e3", "--dim": "#86a592", "--accent": "#7bd88f",
+    "--bgimg": "radial-gradient(900px 520px at 100% 0%, rgba(123,216,143,.09), transparent 60%)", "--bgatt": "fixed" } },
+  ocean: { n: "Океан", sw: ["#06101c", "#0b1a2b", "#4fb3ff", "#1c3a5a"], v: { "--bg": "#06101c", "--s1": "#0b1a2b", "--s2": "#112840", "--line": "#1c3a5a", "--track": "#163049", "--fg": "#e4f0fb", "--dim": "#7f9cba", "--accent": "#4fb3ff",
+    "--bgimg": "radial-gradient(900px 520px at 0% 0%, rgba(79,179,255,.12), transparent 62%)", "--bgatt": "fixed" } }
+};
+const SKIN_VARS = ["--bg", "--s1", "--s2", "--line", "--track", "--fg", "--dim", "--accent", "--ok", "--warn", "--bad", "--cold", "--disp", "--bgimg", "--glow", "--bgatt"];
+const lightNow = () => cfg.skin === "classic" && (cfg.theme === "light" || (cfg.theme === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches));
+function applySkin() {
+  const r = document.documentElement, sk = SKINS[cfg.skin] || SKINS.classic;
+  SKIN_VARS.forEach(k => r.style.removeProperty(k));
+  if (sk.v) { for (const k in sk.v) r.style.setProperty(k, sk.v[k]); r.setAttribute("data-skin", cfg.skin); r.setAttribute("data-theme", "dark"); }
+  else { r.removeAttribute("data-skin"); if (cfg.theme === "auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme", cfg.theme); }
+}
 function applyAccent() {
-  const c = ACC[cfg.accent] || ACC.cyan;
-  document.documentElement.style.setProperty("--accent", lightNow() ? c[1] : c[0]);
-  document.querySelectorAll("#swatches button").forEach(b => { b.style.background = ACC[b.dataset.v][lightNow() ? 1 : 0]; });
+  const L = lightNow(), sk = SKINS[cfg.skin];
+  let col;
+  if (cfg.accent === "auto") col = sk && sk.v ? sk.v["--accent"] : (L ? ACC.cyan[1] : ACC.cyan[0]);
+  else { const c = ACC[cfg.accent] || ACC.cyan; col = L ? c[1] : c[0]; }
+  document.documentElement.style.setProperty("--accent", col);
+  document.querySelectorAll("#swatches button").forEach(b => { const k = b.dataset.v; b.style.background = k === "auto" ? "conic-gradient(#38c6d6, #47c981, #f2b134, #ff5a4d, #a78bfa, #5aa8ff, #38c6d6)" : ACC[k][L ? 1 : 0]; });
 }
 function buildSwatches() {
   $("swatches").innerHTML = Object.keys(ACC).map(k => `<button data-v="${k}" aria-label="${ACC[k][2]}" aria-pressed="${cfg.accent === k}"></button>`).join("");
   applyAccent();
+}
+function buildSkins() {
+  $("skins").innerHTML = Object.keys(SKINS).map(k => { const sk = SKINS[k], w = sk.sw, bi = sk.v && sk.v["--bgimg"];
+    return `<button data-v="${k}" aria-pressed="${cfg.skin === k}"><span class="sk" style="background:${bi ? bi + "," : ""}${w[0]}"><i style="border-color:${w[2]};background:${w[1]}"></i><b><u style="background:${w[1]};border-color:${w[3]}"></u><u style="background:${w[1]};border-color:${w[3]}"></u></b></span>${sk.n}</button>`; }).join("");
 }
 function buildChips() {
   $("gaugeChips").innerHTML = GCHIPS.map(k => `<button data-k="${k}" aria-pressed="${cfg.gauges.includes(k)}">${GD[k].chip}</button>`).join("");
@@ -759,11 +850,18 @@ function renderData(d) {
   FLAGS.forEach((f, i) => { const e = $("fl" + i), on = !!d[f[1]]; if (e.__on !== on) { e.__on = on; e.classList.toggle("on", on); } });
 }
 
+function nowCons() {
+  const d = S.d; if (!d.alive || d.rpm < 500) return "--";
+  const lph = fuelCcPerS(d) * 3.6;      // см³/с -> л/ч
+  return d.speed >= 5 ? f1(lph / d.speed * 100) + "<small>л/100 км</small>" : f1(lph) + "<small>л/ч</small>";
+}
 function renderTrip() {
+  if (S.tripTab === "an") return renderAn();
   const t = S.trip, avg = t.moving > 5 ? t.vsum / t.moving : 0;
   const st = [["Время в пути", dur(t.run), ""], ["Пройдено", f1(cvD(t.km)), cfg.spd === "mph" ? "миль" : "км"], ["Макс. скорость", f0(cvS(t.vmax)), cfg.spd === "mph" ? "миль/ч" : "км/ч"],
     ["Средняя в движении", f0(cvS(avg)), cfg.spd === "mph" ? "миль/ч" : "км/ч"], ["Макс. обороты", f0(t.rmax), "об/мин"], ["Макс. ОЖ", t.tmax > -90 ? f0(cvT(t.tmax)) : "--", cfg.temp === "f" ? "°F" : "°C"],
-    ["Время выше порога «горячо»", dur(t.hot), ""], ["Время выше порога переключения", dur(t.over), ""]];
+    ["Время выше порога «горячо»", dur(t.hot), ""], ["Время выше порога переключения", dur(t.over), ""],
+    ["Израсходовано (оценка)", f1(t.fuel || 0), "л"], ["Средний расход", cons100(t.fuel || 0, t.km) === null ? "--" : f1(cons100(t.fuel || 0, t.km)), "л/100 км"], ["Расход сейчас", nowCons(), ""]];
   setH($("stats"), st.map(s => `<div class="card stat"><div class="lab">${s[0]}</div><div class="num">${s[1]}<small>${s[2]}</small></div></div>`).join(""));
   drawChart();
 }
@@ -837,7 +935,7 @@ function renderDtc() {
 function openDtc() { showPage("log"); setTimeout(() => { try { $("dtcH").scrollIntoView({ block: "start" }); } catch (e) {} }, 60); }
 
 function renderLog() {
-  renderEcu();
+  renderEcu(); renderSnaps();
   setH($("evList"), S.events.length ? S.events.map(e => `<div class="ev" data-lv="${e.lv}"><time>${clock(e.ts)}</time><b>${e.text}</b><span>ОЖ ${f0(cvT(e.ect))}° · ${f0(e.rpm)} об/мин · ${f0(cvS(e.speed))} ${cfg.spd === "mph" ? "миль/ч" : "км/ч"}</span></div>`).join("") : '<div class="empty">Событий пока нет. Здесь появятся предупреждения: перегрев, детонация, ошибки.</div>');
   setH($("recInfo"), S.recording ? '<span class="rec"></span>идёт запись, строк: ' + S.rec.length : (S.rec.length ? "остановлена, строк: " + S.rec.length : "выключена"));
   setT($("btnRec"), S.recording ? "Остановить запись" : "Начать запись");
@@ -863,6 +961,124 @@ function logEvent(a, d) {
   if (S.events.length > 200) S.events.length = 200;
   try { localStorage.setItem("obd1.ev", JSON.stringify(S.events)); } catch (e) {}
 }
+
+// ---------------------------------------------------------------- снимки при ошибке
+const RING_MS = 500, RING_MAX = 60, POST_MS = 10000, SNAP_MAX = 15;
+S.ring = []; S.snapPend = null; S.lastSnapAt = 0; S.prevDtc = false; S.prevKnock = false; S.snapAdv = ""; S.snapInit = false; S.snaps = [];
+try { const sn = JSON.parse(localStorage.getItem("obd1.snaps") || "[]"); if (Array.isArray(sn)) S.snaps = sn.slice(0, SNAP_MAX); } catch (e) {}
+let lastRing = 0;
+async function copyText(t, msg) {
+  try { if (NATIVE && Android.copyText) { Android.copyText(t); return toast(msg); } await navigator.clipboard.writeText(t); toast(msg); } catch (e) { toast("Не удалось скопировать"); }
+}
+function snapSample(now, d) { return [now, d.rpm, +d.ect.toFixed(1), d.speed, +d.tps.toFixed(1), +d.inj.toFixed(2), +d.ign.toFixed(1), d.iac, +d.mapKpa.toFixed(1), +d.af1.toFixed(1), +d.af2.toFixed(1), d.f1, d.f2]; }
+function snapFinish() {
+  const p = S.snapPend; S.snapPend = null; if (!p) return;
+  S.snaps.unshift({ ts: p.ts, why: p.why, pre: p.pre, post: p.post });
+  if (S.snaps.length > SNAP_MAX) S.snaps.length = SNAP_MAX;
+  try { localStorage.setItem("obd1.snaps", JSON.stringify(S.snaps)); } catch (e) {}
+  toast("Снимок ошибки сохранён: Журнал → Снимки"); if (S.page === "log") renderSnaps();
+}
+function snapFeed(now, d, a) {
+  if (now - lastRing >= RING_MS) {
+    lastRing = now; const smp = snapSample(now, d);
+    S.ring.push(smp); if (S.ring.length > RING_MAX) S.ring.shift();
+    if (S.snapPend) S.snapPend.post.push(smp);
+  }
+  if (S.snapPend && now >= S.snapPend.until) snapFinish();
+  if (S.mode !== "adapter" || !d.alive) return;
+  if (!S.snapInit) { S.snapInit = true; S.prevDtc = d.dtc; S.prevKnock = d.knock; S.snapAdv = a.lv === 3 ? a.text : ""; return; }
+  let why = "";
+  if (d.dtc && !S.prevDtc) why = "Загорелась лампа CHECK: ЭБУ записал ошибку";
+  else if (d.knock && !S.prevKnock) why = "Детонация";
+  else if (a.lv === 3 && a.text !== S.snapAdv) why = a.text;
+  S.prevDtc = d.dtc; S.prevKnock = d.knock; S.snapAdv = a.lv === 3 ? a.text : "";
+  if (why && !S.snapPend && now - S.lastSnapAt > 30000) { S.lastSnapAt = now; S.snapPend = { ts: now, why, pre: S.ring.slice(), post: [], until: now + POST_MS }; }
+}
+const dmy = ts => { const d = new Date(ts); return pad(d.getDate()) + "." + pad(d.getMonth() + 1); };
+function sparkSvg(vals, mark) {
+  const n = vals.length; if (n < 2) return "";
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 1e-6) hi = lo + 1;
+  const pts = vals.map((v, i) => (i / (n - 1) * 100).toFixed(1) + "," + (26 - (v - lo) / (hi - lo) * 24).toFixed(1)).join(" ");
+  const mx = (mark / (n - 1) * 100).toFixed(1);
+  return `<svg class="spark2" viewBox="0 0 100 28" preserveAspectRatio="none"><line x1="${mx}" x2="${mx}" y1="0" y2="28"/><polyline points="${pts}"/></svg>`;
+}
+const SN_ROWS = [["Обороты", 1, v => v, "об/мин", 0], ["ОЖ", 2, v => cvT(v), "°", 1], ["Скорость", 3, v => cvS(v), "", 0], ["Дроссель", 4, v => v, "°", 0], ["Смесь B1", 9, v => v, "%", 1]];
+function snapHtml(sn, i) {
+  const all = sn.pre.concat(sn.post), mark = Math.max(0, sn.pre.length - 1), at = sn.pre[sn.pre.length - 1] || all[0];
+  if (!all.length) return "";
+  const rows = SN_ROWS.map(r => { const vals = all.map(x => r[2](x[r[1]])), v0 = at ? r[2](at[r[1]]) : 0, mx = Math.max(...vals);
+    const fmt = v => r[4] ? f1(v) : f0(v);
+    return `<div class="snrow"><span>${r[0]}</span>${sparkSvg(vals, mark)}<em>${fmt(v0)} · макс ${fmt(mx)}${r[3]}</em></div>`; }).join("");
+  const sec = Math.round((all[0] ? (sn.ts - all[0][0]) : 0) / 1000);
+  return `<details class="snap"><summary><time>${dmy(sn.ts)}<br>${clock(sn.ts)}</time><b>${sn.why}</b><span>ОЖ ${at ? f0(cvT(at[2])) : "--"}° · ${at ? f0(at[1]) : "--"} об/мин · ${at ? f0(cvS(at[3])) : "--"} ${cfg.spd === "mph" ? "миль/ч" : "км/ч"}</span></summary>
+    ${rows}<div class="sub">График: ${sec} с до события и ${Math.round(sn.post.length / 2)} с после; красная пунктирная линия — момент события.</div>
+    <div class="btns" style="margin-top:8px"><button class="btn" data-snap="copy" data-i="${i}">Скопировать CSV</button><button class="btn danger" data-snap="del" data-i="${i}">Удалить</button></div></details>`;
+}
+function renderSnaps() {
+  setH($("snapList"), S.snaps.length ? S.snaps.map(snapHtml).join("") : '<div class="empty">Снимков пока нет. Они появятся при ошибке CHECK, детонации или перегреве.</div>');
+}
+function snapCsv(sn) {
+  const all = sn.pre.concat(sn.post);
+  return "\ufefft_s,rpm,ect_c,speed_kmh,tps_deg,inj_ms,ign_deg,iac,map_kpa,af1_pct,af2_pct,flags1,flags2\n" + all.map(x => [((x[0] - sn.ts) / 1000).toFixed(1)].concat(x.slice(1)).join(",")).join("\n") + "\n";
+}
+
+// ---------------------------------------------------------------- аналитика: расход, поездки, смесь по дням
+const AN_KEY = "obd1.an";
+S.an = { trips: [], days: {}, cur: null }; S.tripTab = "now";
+try { const x = JSON.parse(localStorage.getItem(AN_KEY) || "null"); if (x && Array.isArray(x.trips)) S.an = Object.assign(S.an, x); } catch (e) {}
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+function anSave() { try { localStorage.setItem(AN_KEY, JSON.stringify(S.an)); } catch (e) {} }
+// см³/с: 4 форсунки, каждая впрыскивает раз в два оборота; производительность и поправка настраиваются
+function fuelCcPerS(d) { return (cfg.injCc / 60) * (d.inj / 1000) * (d.rpm / 120) * 4 * (cfg.fuelK / 100); }
+function anFinish() {
+  const A = S.an, c = A.cur; A.cur = null;
+  if (c && c.run >= 60) { A.trips.unshift(c); if (A.trips.length > 60) A.trips.length = 60; }
+  anSave();
+}
+function anFeed(now, d, dt) {
+  const A = S.an;
+  if (A.cur && now - A.cur.t1 > 120000) anFinish();
+  if (!(d.alive && d.rpm >= 500)) return;
+  if (!A.cur) A.cur = { t0: now, t1: now, run: 0, km: 0, mv: 0, vmax: 0, rmax: 0, tmax: -99, fuel: 0 };
+  const c = A.cur, key = dayKey(now), D = A.days[key] || (A.days[key] = { run: 0, km: 0, fuel: 0, n: 0, a1: 0, a2: 0 });
+  const fl = fuelCcPerS(d) * dt / 1000, km = d.speed > 2 ? d.speed * dt / 3600 : 0;
+  c.t1 = now; c.run += dt; c.fuel += fl; c.km += km; if (km) c.mv += dt;
+  if (d.speed > c.vmax) c.vmax = d.speed; if (d.rpm > c.rmax) c.rmax = d.rpm; if (d.ectRaw >= 6 && d.ect > c.tmax) c.tmax = d.ect;
+  D.run += dt; D.km += km; D.fuel += fl;
+  if (d.o2loop && d.ect >= 75 && d.rpm >= 600) { D.n += dt; D.a1 += d.af1 * dt; D.a2 += d.af2 * dt; }
+  const keys = Object.keys(A.days).sort(); while (keys.length > 60) delete A.days[keys.shift()];
+}
+const cons100 = (fuel, km) => km > 0.5 ? fuel / km * 100 : null;
+const durMin = s => { const m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + " ч " + pad(m % 60) + " мин" : m + " мин"; };
+function renderAn() {
+  const A = S.an, now = Date.now(), wk = now - 7 * 864e5, unitD = cfg.spd === "mph" ? "миль" : "км";
+  const list = (A.cur ? [A.cur] : []).concat(A.trips);
+  let km = 0, fl = 0, n = 0; list.forEach(x => { if (x.t0 >= wk) { km += x.km; fl += x.fuel; n++; } });
+  const cs = cons100(fl, km);
+  setH($("anSum"), [["Поездок за 7 дней", String(n), ""], ["Пройдено", f1(cvD(km)), unitD], ["Израсходовано (оценка)", f1(fl), "л"], ["Средний расход", cs === null ? "--" : f1(cs), "л/100 км"]]
+    .map(x => `<div class="card stat"><div class="lab">${x[0]}</div><div class="num">${x[1]}<small>${x[2]}</small></div></div>`).join(""));
+  setH($("anTrips"), list.length ? list.slice(0, 25).map(x => { const c = cons100(x.fuel, x.km), live = x === A.cur;
+    return `<div class="ev" data-lv="0"><time>${dmy(x.t0)}<br>${clock(x.t0).slice(0, 5)}</time><b>${live ? "идёт сейчас · " : ""}${f1(cvD(x.km))} ${unitD} · ${c === null ? "-- " : f1(c) + " "}л/100 км</b><span>${durMin(x.run)} · ${f1(x.fuel)} л · ОЖ макс ${x.tmax > -90 ? f0(cvT(x.tmax)) + "°" : "--"} · до ${f0(cvS(x.vmax))} ${cfg.spd === "mph" ? "миль/ч" : "км/ч"}</span></div>`; }).join("")
+    : '<div class="empty">Поездок пока нет. Они появятся, когда ты проедешь минуту с подключённым адаптером.</div>');
+  const days = Object.keys(A.days).sort().filter(k => A.days[k].n >= 60).slice(-14);
+  setH($("anMix"), days.length ? days.map(k => { const D = A.days[k], b1 = D.a1 / D.n, b2 = D.a2 / D.n, c = v => Math.max(-25, Math.min(25, v)), w = v => Math.abs(c(v)) / 25 * 50;
+    const bad = Math.max(Math.abs(b1), Math.abs(b2)) > 10;
+    return `<div class="mx"><span>${k.slice(8)}.${k.slice(5, 7)}</span><div class="mxb"><i class="${bad ? "w" : ""}" style="left:${b1 >= 0 ? 50 : 50 - w(b1)}%;width:${w(b1)}%"></i></div><em>B1 ${sg(b1)} · B2 ${sg(b2)}</em></div>`; }).join("")
+    : '<div class="empty">Данных пока мало. Смесь по дням считается на прогретом моторе, когда лямбда работает в петле, минимум минуту за день.</div>');
+  let note = "Смесь по дням — средняя коррекция топлива ЭБУ на прогретом моторе. Смотри на тенденцию, а не на одно число. Плюс: ЭБУ добавляет топливо (подсос воздуха, слабый насос, грязные форсунки); минус: убирает (богатая смесь, датчик, давление топлива).";
+  if (days.length) { const last = A.days[days[days.length - 1]], l1 = last.a1 / last.n, l2 = last.a2 / last.n;
+    if (Math.max(Math.abs(l1), Math.abs(l2)) > 10) note = "Последний день: коррекция заметно смещена (" + sg(l1) + " / " + sg(l2) + " %). Стоит проверить подсос воздуха, давление топлива, форсунки, лямбда-зонд. " + note;
+    else if (days.length >= 4) { const m = k => (A.days[k].a1 / A.days[k].n + A.days[k].a2 / A.days[k].n) / 2, rest = days.slice(0, -2).map(m), lastTwo = days.slice(-2).map(m),
+        sh = lastTwo.reduce((p, v) => p + v, 0) / 2 - rest.reduce((p, v) => p + v, 0) / rest.length;
+      if (Math.abs(sh) > 4) note = "За последние два дня коррекция сместилась на " + sg(sh) + " п.п. относительно предыдущих: что-то изменилось (топливо, фильтр, подсос, датчик). " + note; } }
+  setT($("anMixNote"), note);
+}
+function anCsv() {
+  const A = S.an, t = A.trips.map(x => [dayKey(x.t0), clock(x.t0), Math.round(x.run / 60), x.km.toFixed(2), x.fuel.toFixed(2), (cons100(x.fuel, x.km) || 0).toFixed(1), Math.round(x.vmax), Math.round(x.rmax), x.tmax > -90 ? x.tmax.toFixed(0) : ""].join(","));
+  const d = Object.keys(A.days).sort().map(k => { const D = A.days[k]; return [k, Math.round(D.run / 60), D.km.toFixed(2), D.fuel.toFixed(2), D.n ? (D.a1 / D.n).toFixed(1) : "", D.n ? (D.a2 / D.n).toFixed(1) : "", Math.round(D.n)].join(","); });
+  return "\ufeffdate,start,minutes,km,fuel_l,l_per_100km,vmax_kmh,rmax_rpm,ect_max_c\n" + t.join("\n") + "\n\ndate,minutes,km,fuel_l,af1_avg_pct,af2_avg_pct,loop_seconds\n" + d.join("\n") + "\n";
+}
+if (S.an.cur && Date.now() - S.an.cur.t1 > 120000) anFinish();
 
 // ---------------------------------------------------------------- главный цикл
 let lastSec = 0, lastSave = 0, wake = null;
@@ -890,6 +1106,7 @@ function tick(force) {
   else if (!d.alive) { st = "warn"; txt = "ЗАЖИГАНИЕ?"; }
   if ($("chip").dataset.st !== st) $("chip").dataset.st = st; setT($("chipTxt"), txt);
 
+  if (live) snapFeed(now, d, a);
   if (live && a.text !== S.lastAdvText) { if (a.lv >= 2) { logEvent(a, d); if (a.lv === 3) alarm(); } S.lastAdvText = a.text; }
   else if (live && a.lv === 3) alarm();
 
@@ -904,10 +1121,12 @@ function tick(force) {
       if (d.speed > 2) { t.moving += dt; t.vsum += d.speed * dt; t.km += d.speed * dt / 3600; }
       if (d.speed > t.vmax) t.vmax = d.speed; if (d.rpm > t.rmax) t.rmax = d.rpm; if (d.ectRaw >= 6 && d.ect > t.tmax) t.tmax = d.ect;
       if (d.ect >= cfg.thHot) t.hot += dt; if (d.rpm >= cfg.thShift) t.over += dt;
+      if (d.rpm >= 500) t.fuel = (t.fuel || 0) + fuelCcPerS(d) * dt / 1000;
     }
+    if (S.mode === "adapter") anFeed(now, d, dt);
     if (S.recording && S.rec.length < 7200) S.rec.push([clock(now), d.rpm, f1(d.ect), d.speed, f1(d.tps), f1(d.inj), f1(d.ign), d.iac, f1(d.af1), f1(d.af2), d.f1, d.f2]);
   }
-  if (now - lastSave > 10000) { lastSave = now; try { localStorage.setItem("obd1.trip", JSON.stringify(S.trip)); } catch (e) {} }
+  if (now - lastSave > 10000) { lastSave = now; anSave(); try { localStorage.setItem("obd1.trip", JSON.stringify(S.trip)); } catch (e) {} }
 
   const heavy = force === true || now - lastHeavy >= 1000;
   if (heavy) lastHeavy = now;
@@ -947,15 +1166,15 @@ function showPage(p) {
   window.scrollTo(0, 0); tick(true);
 }
 function setSeg(id, val, attr) { document.querySelectorAll("#" + id + " button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attr || "v"] === String(val)))); }
-function applyTheme() { if (cfg.theme === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", cfg.theme); applyAccent(); setTimeout(() => { drawChart(); }, 30); }
+function applyTheme() { applySkin(); applyAccent(); setTimeout(() => { drawChart(); }, 30); }
 function setSwitch(id, on) { $(id).setAttribute("aria-checked", String(!!on)); }
 async function applyAwake() {
   try { if (NATIVE) Android.keepAwake(!!cfg.awake); else if (cfg.awake && navigator.wakeLock && document.visibilityState === "visible") { wake = await navigator.wakeLock.request("screen"); } else if (wake) { await wake.release(); wake = null; } } catch (e) {}
 }
 function refreshSettings() {
-  setSeg("segSource", cfg.source); setSeg("segTheme", cfg.theme); setSeg("segTemp", cfg.temp); setSeg("segSpd", cfg.spd);
+  setSeg("segSource", cfg.source); setSeg("segTheme", cfg.theme); setSeg("skins", cfg.skin); setSeg("segTemp", cfg.temp); setSeg("segSpd", cfg.spd);
   $("inIp").value = cfg.ip === "auto" ? "" : cfg.ip; $("inPort").value = cfg.port; $("inUnit").value = cfg.unit;
-  ["thDanger", "thHot", "thCold", "thShift", "thCut"].forEach(k => { $(k).value = cfg[k]; });
+  ["thDanger", "thHot", "thCold", "thShift", "thCut", "thWarm", "injCc", "fuelK"].forEach(k => { $(k).value = cfg[k]; });
   setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSeg("segOrient", cfg.orient);
   $("srcHint").textContent = NATIVE ? "«Адаптер»: приложение подключается к Wi-Fi адаптера и читает данные по Modbus TCP." : "Это страница в браузере: живые данные доступны только в приложении Android, здесь работает демо.";
   document.querySelectorAll(".uTemp").forEach(e => { e.textContent = cfg.temp === "f" ? "°F" : "°C"; });
@@ -965,7 +1184,7 @@ function refreshSettings() {
 let inited = false;
 function init() {
   if (inited) return; inited = true;
-  buildData(); buildLights(); buildSwatches(); buildChips(); applyTheme(); refreshSettings(); buildDials(); renderUpd();
+  buildData(); buildLights(); buildSkins(); buildSwatches(); buildChips(); applyTheme(); refreshSettings(); buildDials(); renderUpd();
   try { if (NATIVE && Android.version) { const v = Android.version(); if (v) $("verTxt").textContent = v; } if (NATIVE && Android.setOrientation) Android.setOrientation(cfg.orient); } catch (e) {}
   $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (b) showPage(b.dataset.p); });
   renderDtc();
@@ -976,7 +1195,7 @@ function init() {
   $("hud").addEventListener("click", () => { $("hud").hidden = true; });
   $("segMetric").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { S.metric = b.dataset.m; setSeg("segMetric", S.metric, "m"); drawChart(); } });
   $("segWin").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { S.win = +b.dataset.w; setSeg("segWin", S.win, "w"); drawChart(); } });
-  $("btnTripReset").addEventListener("click", () => { S.trip = { t0: 0, run: 0, moving: 0, km: 0, vmax: 0, rmax: 0, tmax: -99, hot: 0, over: 0, vsum: 0 }; try { localStorage.removeItem("obd1.trip"); } catch (e) {} toast("Поездка сброшена"); renderTrip(); });
+  $("btnTripReset").addEventListener("click", () => { S.trip = { t0: 0, run: 0, moving: 0, km: 0, vmax: 0, rmax: 0, tmax: -99, hot: 0, over: 0, vsum: 0, fuel: 0 }; try { localStorage.removeItem("obd1.trip"); } catch (e) {} toast("Поездка сброшена"); renderTrip(); });
   $("btnRec").addEventListener("click", () => { if (!S.recording) S.rec = []; S.recording = !S.recording; renderLog(); toast(S.recording ? "Запись началась" : "Запись остановлена"); });
   $("btnEvClear").addEventListener("click", () => { S.events = []; try { localStorage.removeItem("obd1.ev"); } catch (e) {} renderLog(); });
   $("btnSave").addEventListener("click", () => {
@@ -990,6 +1209,18 @@ function init() {
     try { await navigator.clipboard.writeText(csvText()); toast("CSV скопирован"); } catch (e) { toast("Копирование недоступно: используй «Сохранить»"); }
   });
   $("segSource").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.source = b.dataset.v; saveCfg(); refreshSettings(); startSource(); } });
+  $("segTrip").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S.tripTab = b.dataset.v; setSeg("segTrip", S.tripTab); $("tripNow").hidden = S.tripTab !== "now"; $("tripAn").hidden = S.tripTab !== "an"; renderTrip(); });
+  setSeg("segTrip", S.tripTab);
+  $("btnAnCopy").addEventListener("click", () => copyText(anCsv(), "CSV аналитики скопирован"));
+  $("btnAnClear").addEventListener("click", () => {
+    if (!S.anClr) { S.anClr = setTimeout(() => { S.anClr = 0; setT($("btnAnClear"), "Очистить аналитику"); }, 3000); setT($("btnAnClear"), "Нажми ещё раз: удалить всё"); return; }
+    clearTimeout(S.anClr); S.anClr = 0; S.an = { trips: [], days: {}, cur: null }; anSave(); setT($("btnAnClear"), "Очистить аналитику"); toast("Аналитика очищена"); renderAn();
+  });
+  $("snapList").addEventListener("click", e => { const b = e.target.closest("button[data-snap]"); if (!b) return; const i = +b.dataset.i, sn = S.snaps[i]; if (!sn) return;
+    if (b.dataset.snap === "copy") copyText(snapCsv(sn), "Снимок скопирован (CSV)");
+    else { S.snaps.splice(i, 1); try { localStorage.setItem("obd1.snaps", JSON.stringify(S.snaps)); } catch (x) {} renderSnaps(); toast("Снимок удалён"); } });
+  window.addEventListener("pagehide", () => { try { snapFinish(); anSave(); } catch (x) {} });
+  $("skins").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.skin = b.dataset.v; saveCfg(); setSeg("skins", cfg.skin); applyTheme(); } });
   $("segTheme").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.theme = b.dataset.v; saveCfg(); refreshSettings(); applyTheme(); } });
   $("segTemp").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.temp = b.dataset.v; saveCfg(); refreshSettings(); buildDials(); } });
   $("segSpd").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.spd = b.dataset.v; saveCfg(); refreshSettings(); buildDials(); } });
@@ -998,7 +1229,7 @@ function init() {
     cfg.port = Math.max(1, Math.min(65535, +$("inPort").value || 502)); cfg.unit = Math.max(0, Math.min(255, +$("inUnit").value || 1));
     saveCfg(); refreshSettings(); startSource(); toast("Переподключение…");
   });
-  ["thDanger", "thHot", "thCold", "thShift", "thCut"].forEach(k => $(k).addEventListener("change", () => { const v = +$(k).value; if (v > 0) cfg[k] = v; $(k).value = cfg[k]; saveCfg(); buildDials(); }));
+  ["thDanger", "thHot", "thCold", "thShift", "thCut", "thWarm", "injCc", "fuelK"].forEach(k => $(k).addEventListener("change", () => { const v = +$(k).value; if (v > 0) cfg[k] = v; $(k).value = cfg[k]; saveCfg(); buildDials(); }));
   const sw = (id, key, fn) => $(id).addEventListener("click", () => { cfg[key] = !cfg[key]; saveCfg(); setSwitch(id, cfg[key]); if (fn) fn(); });
   sw("swAutoUpd", "autoUpdate"); sw("swAwake", "awake", applyAwake); sw("swSound", "sound", () => { if (cfg.sound) beep(); }); sw("swVib", "vib", () => { if (cfg.vib) alarmTest(); }); sw("swMirror", "mirror");
   $("swatches").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg.accent = b.dataset.v; saveCfg(); document.querySelectorAll("#swatches button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); applyAccent(); drawChart(); });
