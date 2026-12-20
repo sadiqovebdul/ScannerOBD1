@@ -21,6 +21,11 @@ public class ModbusClient {
     public static final int REG_COUNT = 12;
     public static final int REGS_SIZE = 32;
 
+    /** Привязка сокета к нужной сети (на Android: Network.bindSocket). */
+    public interface SocketBinder {
+        void bind(Socket s) throws IOException;
+    }
+
     private static final int OK = 0, EXC = 1, BAD = 2, TIMEOUT = 3;
     private static final int RESP_TIMEOUT_MS = 700;
     private static final int CONNECT_TIMEOUT_MS = 2000;
@@ -33,6 +38,8 @@ public class ModbusClient {
     private int port = 502, unit = 1, tid = 0, fc = 0, failStreak = 0;
     private boolean block = true, fcPref = false;
     private long lastTry = 0;
+    private SocketBinder binder;
+    private boolean hadReply = false;
 
     public int okCount, errCount;
     public String lastErr = "";
@@ -46,6 +53,31 @@ public class ModbusClient {
         block = true;
         failStreak = 0;
         lastTry = 0;
+    }
+
+    public synchronized void setBinder(SocketBinder b) {
+        this.binder = b;
+    }
+
+    /**
+     * Быстрая проверка, открыт ли порт. null, если порт открыт, иначе короткая причина.
+     */
+    public static String probe(String ip, int port, int timeoutMs, SocketBinder b) {
+        Socket s = new Socket();
+        try {
+            if (b != null) b.bind(s);
+            s.connect(new InetSocketAddress(ip, port), timeoutMs);
+            return null;
+        } catch (java.net.SocketTimeoutException e) {
+            return "нет ответа";
+        } catch (IOException e) {
+            String m = String.valueOf(e.getMessage());
+            if (m.contains("refused") || m.contains("ECONNREFUSED")) return "порт закрыт";
+            if (m.contains("nreachable") || m.contains("ENETUNREACH") || m.contains("EHOSTUNREACH")) return "недоступен";
+            return "ошибка";
+        } finally {
+            try { s.close(); } catch (IOException ignored) { }
+        }
     }
 
     public synchronized void close() {
@@ -73,6 +105,7 @@ public class ModbusClient {
         close();
         try {
             Socket s = new Socket();
+            if (binder != null) binder.bind(s);
             s.connect(new InetSocketAddress(ip, port), CONNECT_TIMEOUT_MS);
             s.setTcpNoDelay(true);
             s.setSoTimeout(RESP_TIMEOUT_MS);
@@ -81,7 +114,7 @@ public class ModbusClient {
             out = s.getOutputStream();
             return true;
         } catch (IOException e) {
-            lastErr = "TCP: нет связи с адаптером";
+            lastErr = "TCP " + ip + ":" + port + ": " + (e.getMessage() == null ? "нет связи" : e.getMessage());
             errCount++;
             close();
             return false;
@@ -112,7 +145,9 @@ public class ModbusClient {
 
             byte[] head = new byte[9];
             readFully(head, 0, 9);
-            if ((((head[0] & 0xFF) << 8) | (head[1] & 0xFF)) != t || head[2] != 0 || head[3] != 0) {
+            // номер транзакции не сверяем: простые серверы на ESP8266 часто отвечают нулём.
+            // Запросы идут строго по очереди, а устаревшие байты мы выбрасываем перед каждым запросом.
+            if (head[2] != 0 || head[3] != 0) {
                 close();
                 return BAD;
             }
@@ -131,6 +166,7 @@ public class ModbusClient {
             for (int i = 0; i < qty; i++) {
                 dst[dstOff + i] = ((data[2 * i] & 0xFF) << 8) | (data[2 * i + 1] & 0xFF);
             }
+            hadReply = true;
             return OK;
         } catch (IOException e) {
             close();
@@ -195,8 +231,21 @@ public class ModbusClient {
         return false;
     }
 
-    /** Один цикл опроса. regs: массив REGS_SIZE, индекс = адрес регистра. true, если данные свежие. */
+    /**
+     * Один цикл опроса. regs: массив REGS_SIZE, индекс = адрес регистра. true, если данные свежие.
+     * Если адаптер закрывает соединение после каждого ответа, переподключаемся сразу и повторяем запрос.
+     */
     public synchronized boolean poll(int[] regs) {
+        boolean ok = pollOnce(regs);
+        if (!ok && hadReply && !connected()) {
+            lastTry = 0;
+            ok = pollOnce(regs);
+        }
+        if (!ok && !connected()) hadReply = false;
+        return ok;
+    }
+
+    private boolean pollOnce(int[] regs) {
         if (!ensureConnected()) return false;
         if (fc == 0) return discover(regs);
         int[] exc = new int[1];

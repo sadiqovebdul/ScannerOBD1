@@ -3,7 +3,14 @@ package ru.scanner.obd1;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.RouteInfo;
 import android.net.DhcpInfo;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -26,6 +33,12 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.IOException;
+import java.net.Inet4Address;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -41,6 +54,9 @@ public class MainActivity extends Activity {
     private volatile int generation = 0;
     private volatile boolean visible = true;
     private volatile Network wifiNet;
+    private volatile Network cbNet;
+    private volatile String phoneIp = "", gwIp = "";
+    private final LinkedList<String> logLines = new LinkedList<String>();
     private ConnectivityManager cm;
     private ConnectivityManager.NetworkCallback netCb;
     private Updater updater;
@@ -75,11 +91,23 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
 
         bindWifi();
+        askLocalNetwork();
+    }
+
+    /** Android 16+ может требовать разрешение на доступ к устройствам локальной сети (адаптер в их числе). */
+    private void askLocalNetwork() {
+        if (Build.VERSION.SDK_INT < 36) return;
+        try {
+            String p = "android.permission.ACCESS_LOCAL_NETWORK";
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{p}, 7);
+        } catch (RuntimeException ignored) {
+        }
     }
 
     /**
      * Адаптер раздаёт Wi-Fi без интернета, и Android по умолчанию гонит трафик через мобильную сеть.
-     * Привязываем процесс к Wi-Fi, чтобы соединение с 192.168.x.x шло именно через адаптер.
+     * Поэтому каждый сокет привязывается к сети Wi-Fi явно (Network.bindSocket), а процесс на всякий
+     * случай ещё и привязывается к ней, когда система сообщает о сети.
      */
     private void bindWifi() {
         try {
@@ -91,22 +119,65 @@ public class MainActivity extends Activity {
             netCb = new ConnectivityManager.NetworkCallback() {
                 @Override
                 public void onAvailable(Network network) {
-                    wifiNet = network;
+                    cbNet = network;
                     cm.bindProcessToNetwork(network);
                 }
 
                 @Override
                 public void onLost(Network network) {
-                    if (network.equals(wifiNet)) {
-                        wifiNet = null;
+                    if (network.equals(cbNet)) {
+                        cbNet = null;
                         cm.bindProcessToNetwork(null);
                     }
                 }
             };
             cm.requestNetwork(req, netCb);
         } catch (RuntimeException e) {
-            // без привязки тоже может работать (если Wi-Fi стал сетью по умолчанию)
+            // не страшно: сеть Wi-Fi ищем и без запроса
         }
+    }
+
+    /** Сеть Wi-Fi: из запроса системы, а если он не сработал, перебором подключённых сетей. */
+    @SuppressWarnings("deprecation")
+    private Network currentWifi() {
+        Network n = cbNet;
+        if (n != null) return n;
+        try {
+            if (cm == null) cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            for (Network x : cm.getAllNetworks()) {
+                NetworkCapabilities c = cm.getNetworkCapabilities(x);
+                if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return x;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return null;
+    }
+
+    private void readNetInfo(Network n) {
+        phoneIp = "";
+        gwIp = "";
+        try {
+            LinkProperties lp = cm.getLinkProperties(n);
+            if (lp != null) {
+                for (LinkAddress la : lp.getLinkAddresses()) {
+                    if (la.getAddress() instanceof Inet4Address) {
+                        phoneIp = la.getAddress().getHostAddress();
+                        break;
+                    }
+                }
+                for (RouteInfo ri : lp.getRoutes()) {
+                    if (ri.isDefaultRoute() && ri.getGateway() instanceof Inet4Address) {
+                        String g = ri.getGateway().getHostAddress();
+                        if (g != null && !g.equals("0.0.0.0")) {
+                            gwIp = g;
+                            break;
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        if (gwIp.isEmpty()) gwIp = gatewayIp();
     }
 
     private String gatewayIp() {
@@ -122,33 +193,150 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void pollLoop(final int gen, final String ipSetting, final int port, final int unit) {
-        ModbusClient mc = new ModbusClient();
-        int[] regs = new int[ModbusClient.REGS_SIZE];
-        String lastIp = "";
+    // ---- журнал подключения (виден в Настройки → Диагностика связи)
+    private synchronized void addLog(String s) {
+        if (!logLines.isEmpty() && logLines.getLast().equals(s)) return;
+        logLines.add(s);
+        while (logLines.size() > 16) logLines.removeFirst();
+    }
+
+    private synchronized JSONArray logJson() {
+        JSONArray a = new JSONArray();
+        for (String l : logLines) a.put(l);
+        return a;
+    }
+
+    private static String subnetOf(String ip) {
+        if (ip == null) return null;
+        int i = ip.lastIndexOf('.');
+        return i > 0 ? ip.substring(0, i + 1) : null;
+    }
+
+    private List<String> candidates(String lastGood) {
+        String sub = subnetOf(phoneIp);
+        String[] raw = {lastGood, gwIp, "192.168.4.1", sub == null ? "" : sub + "1", sub == null ? "" : sub + "254",
+                "192.168.1.1", "192.168.0.1", "192.168.4.2", "192.168.8.1", "192.168.43.1", "192.168.100.1", "192.168.2.1", "10.0.0.1"};
+        List<String> out = new ArrayList<String>();
+        for (String c : raw) {
+            if (c == null || c.isEmpty() || c.equals(phoneIp) || out.contains(c)) continue;
+            // имеет смысл только то, что лежит в подсети телефона (и шлюз)
+            if (sub != null && !c.startsWith(sub) && !c.equals(gwIp)) continue;
+            out.add(c);
+        }
+        return out;
+    }
+
+    private void pollLoop(final int gen, String ipSetting, final int port, final int unit) {
+        final boolean manual = !(ipSetting == null || ipSetting.isEmpty() || ipSetting.equals("auto") || ipSetting.equals("авто"));
+        final SharedPreferences prefs = getSharedPreferences("link", MODE_PRIVATE);
+        final ModbusClient mc = new ModbusClient();
+        final int[] regs = new int[ModbusClient.REGS_SIZE];
+        final AdapterFinder.Cancel cancel = new AdapterFinder.Cancel() {
+            @Override
+            public boolean cancelled() {
+                return gen != generation;
+            }
+        };
+        final AdapterFinder.Log flog = new AdapterFinder.Log() {
+            @Override
+            public void line(String l) {
+                addLog(l);
+            }
+        };
+        String target = null;
+        Network bound = null;
         boolean everOk = false;
+        int fails = 0;
+        synchronized (this) {
+            logLines.clear();
+        }
+        addLog(manual ? "Адрес задан вручную: " + ipSetting : "Автопоиск адаптера, порт " + port);
         while (gen == generation) {
-            String ip = ipSetting;
-            if (ip == null || ip.isEmpty() || ip.equals("auto")) ip = gatewayIp();
-            if (ip.isEmpty()) ip = "192.168.4.1";
-            if (!ip.equals(lastIp)) {
-                mc.setTarget(ip, port, unit);
-                lastIp = ip;
+            Network w = currentWifi();
+            wifiNet = w;
+            if (w == null) {
+                if (bound != null) {
+                    bound = null;
+                    target = null;
+                    mc.close();
+                }
+                addLog("Нет Wi-Fi: подключись к сети адаптера");
+                push(false, mc, "", regs, everOk, false);
+                if (!sleepMs(800)) break;
+                continue;
+            }
+            if (!w.equals(bound)) {
+                bound = w;
+                final Network fw = w;
+                mc.setBinder(new ModbusClient.SocketBinder() {
+                    @Override
+                    public void bind(Socket sock) throws IOException {
+                        fw.bindSocket(sock);
+                    }
+                });
+                readNetInfo(w);
+                target = null;
+                addLog("Wi-Fi: телефон " + (phoneIp.isEmpty() ? "?" : phoneIp) + ", шлюз " + (gwIp.isEmpty() ? "?" : gwIp));
+            }
+            if (target == null) {
+                if (manual) {
+                    target = ipSetting;
+                } else {
+                    push(false, mc, "", regs, everOk, true);
+                    final Network fw2 = bound;
+                    String found = AdapterFinder.find(candidates(prefs.getString("lastGood", "")), subnetOf(phoneIp), port,
+                            new ModbusClient.SocketBinder() {
+                                @Override
+                                public void bind(Socket sock) throws IOException {
+                                    fw2.bindSocket(sock);
+                                }
+                            }, flog, cancel);
+                    if (gen != generation) break;
+                    if (found == null) {
+                        addLog("Адаптер не найден. Включено ли зажигание? Закрыт ли Virtuino?");
+                        if (!sleepMs(1200)) break;
+                        continue;
+                    }
+                    target = found;
+                }
+                mc.setTarget(target, port, unit);
+                fails = 0;
             }
             boolean ok = mc.poll(regs);
-            if (ok) everOk = true;
             if (gen != generation) break;
-            push(ok, mc, ip, regs, everOk);
-            try {
-                Thread.sleep(ok ? 200 : 300);
-            } catch (InterruptedException e) {
-                break;
+            if (ok) {
+                fails = 0;
+                if (!everOk) {
+                    everOk = true;
+                    addLog("Данные идут: " + target + ", функция " + mc.functionCode() + (mc.blockMode() ? ", блоком" : ", по одному"));
+                    if (!manual) prefs.edit().putString("lastGood", target).apply();
+                }
+            } else {
+                fails++;
+                if (!mc.lastErr.isEmpty()) addLog(mc.lastErr);
+                if (!manual && fails >= 12) {
+                    addLog("Нет данных от " + target + ", ищу заново");
+                    target = null;
+                    fails = 0;
+                    mc.close();
+                }
             }
+            push(ok, mc, target == null ? "" : target, regs, everOk, target == null);
+            if (!sleepMs(ok ? 200 : 300)) break;
         }
         mc.close();
     }
 
-    private void push(boolean ok, ModbusClient mc, String ip, int[] regs, boolean everOk) {
+    private static boolean sleepMs(long ms) {
+        try {
+            Thread.sleep(ms);
+            return true;
+        } catch (InterruptedException e) {
+            return false;
+        }
+    }
+
+    private void push(boolean ok, ModbusClient mc, String ip, int[] regs, boolean everOk, boolean search) {
         if (!visible) return;
         try {
             JSONObject o = new JSONObject();
@@ -156,12 +344,16 @@ public class MainActivity extends Activity {
             o.put("wifi", wifiNet != null);
             o.put("tcp", mc.connected());
             o.put("ip", ip);
+            o.put("search", search);
+            o.put("phone", phoneIp);
+            o.put("gw", gwIp);
             o.put("fc", mc.functionCode());
             o.put("blk", mc.blockMode());
             o.put("okn", mc.okCount);
             o.put("errn", mc.errCount);
             o.put("err", mc.lastErr);
             o.put("seen", everOk);
+            o.put("log", logJson());
             JSONArray r = new JSONArray();
             for (int a = ModbusClient.REG_FIRST; a < ModbusClient.REG_FIRST + ModbusClient.REG_COUNT; a++) r.put(regs[a]);
             o.put("r", r);
@@ -258,6 +450,20 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     finish();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void copyText(final String text) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        ClipboardManager c = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (c != null) c.setPrimaryClip(ClipData.newPlainText("Сканер OBD-1", text));
+                    } catch (RuntimeException ignored) {
+                    }
                 }
             });
         }

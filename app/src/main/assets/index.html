@@ -389,7 +389,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     </div>
 
     <h2>Диагностика связи</h2>
-    <div class="card"><pre class="diag" id="diag">нет данных</pre></div>
+    <div class="card"><pre class="diag" id="diag">нет данных</pre>
+      <div class="btns" style="margin-top:12px"><button class="btn" id="btnRescan">Найти адаптер заново</button><button class="btn" id="btnCopyDiag">Скопировать отчёт</button></div></div>
   </section>
 </main>
 
@@ -797,13 +798,13 @@ function tick(force) {
   S.d = d;
   let a;
   if (live) a = advise(d, now, S.advSt, cfg);
-  else a = { lv: 2, text: S.link && S.link.wifi === false ? "Нет Wi-Fi адаптера. Подключись к его сети" : "Нет связи с адаптером. Проверь питание и IP" };
+  else a = { lv: 2, text: S.link && S.link.wifi === false ? "Нет Wi-Fi адаптера. Подключись к его сети" : S.link && S.link.search ? "Ищу адаптер в сети Wi-Fi…" : "Нет связи с адаптером. Проверь питание, зажигание и что Virtuino закрыт" };
   S.adv = a;
 
   // статус
   let st = "ok", txt = "ЭБУ ОК";
   if (S.mode === "demo") { st = "demo"; txt = "ДЕМО"; }
-  else if (!live) { st = S.link && S.link.wifi === false ? "bad" : "warn"; txt = S.link && S.link.wifi === false ? "НЕТ WI-FI" : "АДАПТЕР…"; }
+  else if (!live) { const nw = S.link && S.link.wifi === false; st = nw ? "bad" : "warn"; txt = nw ? "НЕТ WI-FI" : S.link && S.link.search ? "ПОИСК…" : "АДАПТЕР…"; }
   else if (!d.alive) { st = "warn"; txt = "ЗАЖИГАНИЕ?"; }
   if ($("chip").dataset.st !== st) $("chip").dataset.st = st; setT($("chipTxt"), txt);
 
@@ -837,10 +838,12 @@ function renderDiag() {
   const l = S.link, lines = [];
   lines.push("Режим: " + (S.mode === "demo" ? "демо" : "адаптер") + (NATIVE ? " (приложение Android)" : " (браузер, живые данные недоступны)"));
   if (l) {
-    lines.push("Wi-Fi: " + (l.wifi ? "подключён" : "нет") + ", адрес адаптера: " + l.ip + ":" + (cfg.port | 0));
+    lines.push("Wi-Fi: " + (l.wifi ? "подключён" : "нет") + (l.phone ? ", телефон " + l.phone : "") + (l.gw ? ", шлюз " + l.gw : ""));
+    lines.push("Адаптер: " + (l.ip ? l.ip + ":" + (cfg.port | 0) : l.search ? "поиск…" : "не найден"));
     lines.push("TCP: " + (l.tcp ? "да" : "нет") + ", код функции: " + (l.fc ? ("0" + l.fc) : "определяется") + ", чтение блоком: " + (l.blk ? "да" : "нет"));
     lines.push("Опросов ОК: " + l.okn + ", ошибок: " + l.errn + (l.err ? "\nПоследняя ошибка: " + l.err : ""));
     if (S.regs) lines.push("Регистры 3..14: " + S.regs.map(v => v.toString(16).toUpperCase()).join(" "));
+    if (l.log && l.log.length) lines.push("\nЖурнал:\n" + l.log.join("\n"));
   } else lines.push("Нет данных от моста.");
   setT($("diag"), lines.join("\n"));
 }
@@ -919,6 +922,11 @@ function init() {
     saveCfg(); buildChips(); buildDials();
   });
   $("segOrient").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg.orient = b.dataset.v; saveCfg(); refreshSettings(); try { if (NATIVE && Android.setOrientation) Android.setOrientation(cfg.orient); } catch (x) {} });
+  $("btnRescan").addEventListener("click", () => { startSource(); toast("Ищу адаптер…"); });
+  $("btnCopyDiag").addEventListener("click", async () => {
+    const t = $("diag").textContent;
+    try { if (NATIVE && Android.copyText) { Android.copyText(t); return toast("Отчёт скопирован"); } await navigator.clipboard.writeText(t); toast("Отчёт скопирован"); } catch (e) { toast("Не удалось скопировать"); }
+  });
   $("btnUpdCheck").addEventListener("click", () => { if (!NATIVE) return toast("Обновление работает только в приложении Android"); checkUpdate(false); });
   $("btnUpdInstall").addEventListener("click", doInstall); $("updGo").addEventListener("click", doInstall);
   const pager = $("pager"), snap = () => { const c = pager.children[S.pg]; if (c) pager.scrollTo({ left: c.offsetLeft, behavior: "auto" }); };
