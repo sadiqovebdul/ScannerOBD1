@@ -208,26 +208,37 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
   .page.cols { grid-template-columns: 1fr 1fr; align-items: start; }
   .page.cols > .adv { grid-column: 1 / -1; }
 }
+.sidecard { display: none; }
 @media (orientation: landscape) and (max-height: 560px) {
-  :root { --chrome: 170px; }
-  body { padding-left: calc(72px + max(8px, env(safe-area-inset-left, 0px))); padding-right: max(14px, env(safe-area-inset-right, 0px)); padding-bottom: 14px; }
+  :root { --chrome: 106px; }
+  body { padding-top: 46px; padding-left: calc(72px + max(8px, env(safe-area-inset-left, 0px))); padding-right: max(14px, env(safe-area-inset-right, 0px)); padding-bottom: 50px; }
   nav.tabs { top: 0; bottom: 0; left: 0; right: auto; width: calc(66px + env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; justify-content: center; gap: 2px;
     border-top: 0; border-right: 1px solid var(--line); padding: 6px 4px 6px calc(4px + env(safe-area-inset-left, 0px)); }
   nav.tabs button { padding: 7px 0; }
-  .top { padding-block: 6px 4px; gap: 8px; }
-  .top h1 { font-size: 15px; } .top small { display: none; }
+  /* шапка: только статус и кнопка HUD, в правом верхнем углу в одной строке с советом */
+  .top { position: fixed; top: env(safe-area-inset-top, 0px); right: max(14px, env(safe-area-inset-right, 0px)); left: auto; padding: 6px 0 0; gap: 8px; background: transparent; z-index: 12; }
+  .top .grow { display: none; }
   .iconbtn { width: 34px; height: 34px; }
-  .adv { padding: 6px 12px; } .adv p { font-size: 14px; } .adv .lvl { padding: 3px 7px; }
+  #pg-dash { margin-top: -40px; }
+  #pg-dash > .adv { margin-right: 176px; padding: 5px 12px; min-height: 36px; }
+  .adv p { font-size: 14px; } .adv .lvl { padding: 3px 7px; }
   .page { gap: 8px; }
-  .seg button { padding: 6px 4px; }
-  .cluster { grid-template-columns: 1fr 1fr .74fr; gap: 10px; }
+  /* переключатель страниц приборов: плавающая плашка справа внизу */
+  #segPg { position: fixed; right: max(14px, env(safe-area-inset-right, 0px)); bottom: 8px; width: 228px; z-index: 11; background: var(--s1); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.35); margin: 0; }
+  #segPg button { padding: 5px 2px; font-size: 12px; }
+  .tripline { display: none; }
+  .cluster { grid-template-columns: 1fr 1fr .8fr; gap: 10px; }
   .cluster #dRpm { grid-column: auto; }
-  .side { display: grid; gap: 8px; align-content: center; }
-  .side .dial, .side .dial.tps { display: block; width: min(100%, calc((100vh - var(--chrome)) / 2 - 4px)); }
+  .side { display: grid; gap: 10px; align-content: center; }
+  .side .dial, .side .dial.tps { display: none; }
+  .sidecard { display: grid; align-content: center; gap: 4px; padding: 10px 14px; border-radius: 16px; background: var(--s1); border: 1px solid var(--line); min-height: calc((100vh - var(--chrome)) / 2 - 5px); }
+  .sidecard .v { font: 600 clamp(34px, 11vh, 56px)/1 var(--disp); font-variant-numeric: tabular-nums; }
+  .sidecard .v small { font-size: 15px; color: var(--dim); margin-left: 4px; font-weight: 500; }
+  .sidecard .bar { height: 10px; margin-top: 6px; }
   .gauges { grid-template-columns: repeat(3, 1fr); }
-  .gauges .dial { width: min(100%, 210px); }
+  .gauges .dial { width: min(100%, 230px); }
   .tiles, .params, .stats { grid-template-columns: repeat(4, 1fr); }
-  .toast { bottom: 20px; }
+  .toast { bottom: 64px; }
   .page.cols { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -258,7 +269,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         <div class="cluster">
           <div class="dial" id="dRpm"></div>
           <div class="dial" id="dSpeed"></div>
-          <div class="side"><div class="dial" id="dEct"></div><div class="dial tps" id="dTps"></div></div>
+          <div class="side"><div class="dial" id="dEct"></div><div class="dial tps" id="dTps"></div>
+            <div class="sidecard" id="scEct"><div class="lab">Температура ОЖ</div><div class="v"><span id="sEctV">--</span><small id="sEctU">°C</small></div><div class="bar"><b id="sEctBar"></b></div></div>
+            <div class="sidecard" id="scTps"><div class="lab">Дроссель</div><div class="v"><span id="sTpsV">0</span><small>%</small></div><div class="bar"><b id="sTpsBar"></b></div></div></div>
         </div>
         <div class="strip"><div class="lights" id="lights"></div>
           <div class="tripline">Поездка <b id="vTripKm">0.0</b> <span class="uDist">км</span> · <b id="vTripT">00:00</b></div></div>
@@ -564,6 +577,8 @@ function gRange(k) {
   }
 }
 let DIALS = [];
+const mqLand = window.matchMedia ? matchMedia("(orientation: landscape) and (max-height: 560px)") : { matches: false };
+S.land = mqLand.matches;
 const dfrac = (r, v) => Math.max(0, Math.min(1, (v - r.min) / (r.max - r.min)));
 function makeDial(host, k) {
   const r = gRange(k), g = GD[k];
@@ -585,9 +600,9 @@ function makeDial(host, k) {
       const lv = v / (r.div || 1); t.textContent = Number.isInteger(lv) ? lv : lv.toFixed(1);
     }
   }
-  const t1 = el("text", { x: 100, y: 125, class: "d-title" }, svg); t1.textContent = g.n;
-  const num = el("text", { x: 100, y: 151, class: "d-num" }, svg); num.textContent = "--";
-  const un = el("text", { x: 100, y: 166, class: "d-unit" }, svg); un.textContent = g.unit();
+  const t1 = el("text", { x: 100, y: 128, class: "d-title" }, svg); t1.textContent = g.n;
+  const num = el("text", { x: 100, y: 159, class: "d-num" }, svg); num.textContent = "--";
+  const un = el("text", { x: 100, y: 173, class: "d-unit" }, svg); un.textContent = g.unit();
   const needle = el("g", { class: "d-needle" }, svg);
   el("line", { x1: 90, y1: 100, x2: 150, y2: 100 }, needle);
   el("circle", { cx: 100, cy: 100, r: 7, class: "d-hub" }, svg);
@@ -614,12 +629,26 @@ function renderDials(d) {
   // обновляем только приборы той страницы, что сейчас на экране
   for (const o of DIALS) {
     if (o.grp !== S.pg) continue;
+    if (S.land && o.grp === 0 && (o.k === "ect" || o.k === "tps")) continue;   // в альбомной раскладке вместо них крупные цифры
     const g = GD[o.k], v = g.get(d);
     if (v === null) { o.tv = o.r.min; setT(o.num, "--"); } else { o.tv = v; setT(o.num, g.txt(v)); }
     applyDial(o);
     const c = g.col ? g.col(d) : "var(--accent)";
     if (c !== o.col) { o.col = c; o.val.style.color = c; o.glow.style.color = c; }
   }
+}
+
+function setBar(id, frac, color) {
+  const e = $(id), w = Math.round(Math.max(0, Math.min(1, frac)) * 100) + "%";
+  if (e.__w !== w) { e.__w = w; e.style.width = w; }
+  if (e.__c !== color) { e.__c = color; e.style.background = color; }
+}
+function renderSide(d) {
+  const e = GD.ect.get(d), r = gRange("ect");
+  setT($("sEctV"), e === null ? "--" : f0(e)); setT($("sEctU"), GD.ect.unit());
+  setBar("sEctBar", e === null ? 0 : (e - r.min) / (r.max - r.min), GD.ect.col(d));
+  const t = GD.tps.get(d);
+  setT($("sTpsV"), f0(t)); setBar("sTpsBar", t / 100, "var(--accent)");
 }
 
 const LIGHTS = [["CHECK", "dtc", "bad"], ["КНОК", "knock", "bad"], ["ЛЯМБДА", "o2loop", "ok"], ["A/C", "ac", ""], ["P/N", "pn", ""], ["ХОЛОД", "cold", "cold"], ["СТАРТЕР", "starter", "warn"]];
@@ -636,6 +665,7 @@ function renderDash(d, a, live) {
   setT($("advLvl"), LV[a.lv]); setT($("advText"), a.text);
   renderDials(d);
   if (S.pg === 0) {
+    if (S.land) renderSide(d);
     LIGHTS.forEach((l, i) => { const e = $("lt" + i), on = !!d[l[1]]; if (e.__on !== on) { e.__on = on; e.classList.toggle("on", on); } });
     setT($("vTripKm"), f1(cvD(S.trip.km))); setT($("vTripT"), dur(S.trip.run));
   } else if (S.pg === 2) {
@@ -925,7 +955,7 @@ function init() {
   const pager = $("pager"), snap = () => { const c = pager.children[S.pg]; if (c) pager.scrollTo({ left: c.offsetLeft, behavior: "auto" }); };
   pager.addEventListener("scroll", () => { const i = Math.round(pager.scrollLeft / (pager.clientWidth + 12)); if (i !== S.pg && i >= 0 && i < 3) { S.pg = i; setSeg("segPg", i, "i"); tick(true); } }, { passive: true });
   $("segPg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pager.scrollTo({ left: pager.children[+b.dataset.i].offsetLeft, behavior: "smooth" }); });
-  window.addEventListener("resize", () => { drawChart(); snap(); });
+  window.addEventListener("resize", () => { S.land = mqLand.matches; drawChart(); snap(); tick(true); });
   if (window.matchMedia) { try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyAccent); } catch (x) {} }
   if (NATIVE && cfg.autoUpdate) setTimeout(() => checkUpdate(true), 4000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") applyAwake(); });
