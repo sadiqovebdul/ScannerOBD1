@@ -13,6 +13,7 @@ import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.content.pm.ActivityInfo;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.MediaStore;
@@ -42,6 +43,7 @@ public class MainActivity extends Activity {
     private volatile Network wifiNet;
     private ConnectivityManager cm;
     private ConnectivityManager.NetworkCallback netCb;
+    private Updater updater;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,6 +57,19 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        updater = new Updater(this, new Updater.Listener() {
+            @Override
+            public void onState(JSONObject o) {
+                final String js = "window.onUpdate&&window.onUpdate(" + o + ")";
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (web != null) web.evaluateJavascript(js, null);
+                    }
+                });
+            }
+        });
+        updater.register();
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
@@ -249,7 +264,32 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "1.0";
+            return updater.currentName();
+        }
+
+        @JavascriptInterface
+        public void checkUpdate(boolean silent) {
+            updater.check(silent);
+        }
+
+        @JavascriptInterface
+        public void installUpdate() {
+            updater.install();
+        }
+
+        /** mode: auto (по датчику), portrait, landscape, system (как в настройках телефона). */
+        @JavascriptInterface
+        public void setOrientation(final String mode) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    int o = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
+                    if ("portrait".equals(mode)) o = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+                    else if ("landscape".equals(mode)) o = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+                    else if ("system".equals(mode)) o = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+                    setRequestedOrientation(o);
+                }
+            });
         }
     }
 
@@ -284,6 +324,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         generation++;
+        if (updater != null) updater.unregister();
         try {
             if (cm != null && netCb != null) cm.unregisterNetworkCallback(netCb);
             if (cm != null) cm.bindProcessToNetwork(null);

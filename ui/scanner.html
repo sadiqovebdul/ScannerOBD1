@@ -72,24 +72,52 @@ button { cursor: pointer; }
 .adv[data-lv="3"] { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 35%, transparent); } }
 
-/* тахометр */
-.tach { padding: 8px 8px 4px; }
-.tach svg { display: block; width: 100%; max-width: 380px; margin: 0 auto; }
-.tach .val { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .25s linear, stroke .25s; }
-.tach .trk { fill: none; stroke: var(--track); stroke-width: 9; stroke-linecap: round; }
-.tach .zone { fill: none; stroke-width: 3; }
-.tach text { fill: var(--dim); font: 600 9px var(--disp); text-anchor: middle; dominant-baseline: middle; }
-.tach .tick { stroke: var(--dim); stroke-width: 1; }
-.tach .tick.maj { stroke-width: 1.6; }
-.tach .rpmv { fill: var(--fg); font: 600 34px var(--disp); }
-.tach .rpmu { font-size: 10px; letter-spacing: .14em; }
-.tach .dot { transition: transform .25s linear; fill: var(--fg); }
+/* круглые приборы */
+.dial { width: min(100%, calc(100vh - var(--chrome, 0px))); aspect-ratio: 1 / 1; margin: 0 auto; }
+.dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.d-face { fill: var(--s1); stroke: var(--line); stroke-width: 1.5; }
+.d-ring { fill: none; stroke: var(--line); stroke-width: .8; opacity: .7; }
+.d-zone { fill: none; stroke-width: 2.6; opacity: .95; }
+.d-trk { fill: none; stroke: var(--track); stroke-width: 7; stroke-linecap: round; }
+.d-val { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 3.5px currentColor); }
+.d-tick { stroke: var(--dim); stroke-width: 1; opacity: .8; }
+.d-tick.maj { stroke: var(--fg); stroke-width: 1.8; opacity: 1; }
+.d-lbl { fill: var(--dim); font: 600 10px var(--disp); text-anchor: middle; dominant-baseline: central; }
+.d-title { fill: var(--dim); font: 600 8.6px var(--disp); letter-spacing: .16em; text-anchor: middle; }
+.d-num { fill: var(--fg); font: 600 26px var(--disp); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.d-unit { fill: var(--dim); font: 600 8.6px var(--disp); letter-spacing: .16em; text-anchor: middle; }
+.d-needle line { stroke: var(--fg); stroke-width: 2.6; stroke-linecap: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.d-hub { fill: var(--s2); stroke: var(--accent); stroke-width: 2.4; }
+.d-pin { fill: var(--accent); }
 
-.big { display: flex; align-items: baseline; gap: 6px; line-height: 1; margin-top: 8px; }
-.big span { font: 600 54px/1 var(--disp); font-variant-numeric: tabular-nums; }
-.big small { color: var(--dim); font-size: 13px; }
-.thermo { position: relative; height: 10px; border-radius: 6px; margin-top: 12px; background: var(--track); }
-.thermo i { position: absolute; top: -4px; width: 4px; height: 18px; border-radius: 2px; background: var(--fg); transform: translateX(-50%); transition: left .25s linear; }
+.pgtabs { margin-top: -2px; }
+.pager { position: relative; display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; align-items: flex-start; overscroll-behavior-x: contain; }
+.pager::-webkit-scrollbar { display: none; }
+.pg { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; display: grid; gap: 12px; align-content: start; }
+.cluster { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; }
+.cluster #dRpm { grid-column: 1 / -1; }
+.side { display: contents; }
+.side .dial.tps { display: none; }
+.gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gauges .dial { width: 100%; }
+.strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.lights { display: flex; flex-wrap: wrap; gap: 6px; }
+.lt { font: 700 10px var(--disp); letter-spacing: .04em; padding: 5px 6px; border-radius: 8px; border: 1px solid var(--line); color: var(--dim); background: var(--s1); opacity: .65; }
+.lt.on { opacity: 1; color: var(--bg); border-color: transparent; background: var(--accent); }
+.lt.on[data-k="bad"] { background: var(--bad); } .lt.on[data-k="warn"] { background: var(--warn); }
+.lt.on[data-k="cold"] { background: var(--cold); } .lt.on[data-k="ok"] { background: var(--ok); }
+.tripline { color: var(--dim); font-size: 13px; }
+.tripline b { color: var(--fg); font-weight: 600; }
+.updbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 14px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--s1)); font-weight: 600; }
+.updbar .btn { padding: 8px 14px; min-height: 38px; flex: none; }
+.swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+.swatches button { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--line); padding: 0; }
+.swatches button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--fg); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { border: 1px solid var(--line); background: var(--s2); border-radius: 999px; padding: 8px 12px; font-size: 13px; color: var(--dim); }
+.chips button[aria-pressed="true"] { color: var(--fg); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--s2)); font-weight: 600; }
+progress { width: 100%; height: 8px; accent-color: var(--accent); margin-top: 10px; }
+
 .bar { position: relative; height: 12px; border-radius: 7px; background: var(--track); overflow: hidden; margin-top: 8px; }
 .bar b { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); border-radius: 7px; transition: width .2s linear; }
 .rowline { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -178,6 +206,28 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
   .page.cols { grid-template-columns: 1fr 1fr; align-items: start; }
   .page.cols > .adv { grid-column: 1 / -1; }
 }
+@media (orientation: landscape) and (max-height: 560px) {
+  :root { --chrome: 170px; }
+  body { padding-left: calc(72px + max(8px, env(safe-area-inset-left, 0px))); padding-right: max(14px, env(safe-area-inset-right, 0px)); padding-bottom: 14px; }
+  nav.tabs { top: 0; bottom: 0; left: 0; right: auto; width: calc(66px + env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    border-top: 0; border-right: 1px solid var(--line); padding: 6px 4px 6px calc(4px + env(safe-area-inset-left, 0px)); }
+  nav.tabs button { padding: 7px 0; }
+  .top { padding-block: 6px 4px; gap: 8px; }
+  .top h1 { font-size: 15px; } .top small { display: none; }
+  .iconbtn { width: 34px; height: 34px; }
+  .adv { padding: 6px 12px; } .adv p { font-size: 14px; } .adv .lvl { padding: 3px 7px; }
+  .page { gap: 8px; }
+  .seg button { padding: 6px 4px; }
+  .cluster { grid-template-columns: 1fr 1fr .74fr; gap: 10px; }
+  .cluster #dRpm { grid-column: auto; }
+  .side { display: grid; gap: 8px; align-content: center; }
+  .side .dial, .side .dial.tps { display: block; width: min(100%, calc((100vh - var(--chrome)) / 2 - 4px)); }
+  .gauges { grid-template-columns: repeat(3, 1fr); }
+  .gauges .dial { width: min(100%, 210px); }
+  .tiles, .params, .stats { grid-template-columns: repeat(4, 1fr); }
+  .toast { bottom: 20px; }
+  .page.cols { grid-template-columns: 1fr; }
+}
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
@@ -195,43 +245,39 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 <main>
   <!-- ПРИБОРЫ -->
-  <section class="page cols" id="pg-dash">
+  <section class="page" id="pg-dash">
     <div class="adv" id="adv" data-lv="0"><span class="lvl" id="advLvl">НОРМА</span><p id="advText">Всё в норме</p></div>
-
-    <div class="card tach">
-      <svg id="tach" viewBox="0 0 200 172" role="img" aria-label="Тахометр"></svg>
+    <div class="updbar" id="updBar" hidden><span id="updTxt"></span><button class="btn primary" id="updGo">Обновить</button></div>
+    <div class="seg pgtabs" id="segPg" role="group" aria-label="Страница приборов">
+      <button data-i="0" aria-pressed="true">Кластер</button><button data-i="1" aria-pressed="false">Датчики</button><button data-i="2" aria-pressed="false">Цифры</button>
     </div>
-
-    <div class="page" style="gap:12px">
-      <div class="grid2">
+    <div class="pager" id="pager">
+      <div class="pg" id="pgA">
+        <div class="cluster">
+          <div class="dial" id="dRpm"></div>
+          <div class="dial" id="dSpeed"></div>
+          <div class="side"><div class="dial" id="dEct"></div><div class="dial tps" id="dTps"></div></div>
+        </div>
+        <div class="strip"><div class="lights" id="lights"></div>
+          <div class="tripline">Поездка <b id="vTripKm">0.0</b> <span class="uDist">км</span> · <b id="vTripT">00:00</b></div></div>
+      </div>
+      <div class="pg" id="pgB"><div class="gauges" id="gaugeGrid"></div></div>
+      <div class="pg" id="pgC">
         <div class="card">
-          <div class="lab">Скорость</div>
-          <div class="big"><span id="vSpeed">0</span><small id="uSpeed">км/ч</small></div>
-          <div class="sub">Поездка <b id="vTripKm">0.0</b> <span class="uDist">км</span></div>
+          <div class="rowline"><span class="lab">Дроссель</span><span class="num"><span id="vTps">0</span>%</span></div>
+          <div class="bar"><b id="barTps"></b></div>
+        </div>
+        <div class="tiles">
+          <div class="card tile"><div class="lab">Впрыск</div><div class="num"><span id="tInj">0.0</span><small>мс</small></div></div>
+          <div class="card tile"><div class="lab">Зажигание</div><div class="num"><span id="tIgn">0</span><small>° до ВМТ</small></div></div>
+          <div class="card tile"><div class="lab">Коррекция смеси</div><div class="num"><span id="tAf">0</span><small>%</small></div></div>
+          <div class="card tile"><div class="lab">Холостой ход IAC</div><div class="num"><span id="tIac">0</span><small>шагов</small></div></div>
         </div>
         <div class="card">
-          <div class="lab">Охлаждающая жидкость</div>
-          <div class="big"><span id="vEct">--</span><small class="uTemp">°C</small></div>
-          <div class="thermo" id="thermo"><i id="thermoMark" style="left:0%"></i></div>
+          <div class="rowline"><span class="lab">Последние 2 минуты</span><span class="sub" style="margin:0">обороты · температура</span></div>
+          <svg class="spark" id="spRpm" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points=""/></svg>
+          <svg class="spark" id="spEct" viewBox="0 0 100 30" preserveAspectRatio="none" style="margin-top:4px"><polyline points="" style="stroke:var(--warn)"/></svg>
         </div>
-      </div>
-
-      <div class="card">
-        <div class="rowline"><span class="lab">Дроссель</span><span class="num"><span id="vTps">0</span>%</span></div>
-        <div class="bar"><b id="barTps"></b></div>
-      </div>
-
-      <div class="tiles">
-        <div class="card tile"><div class="lab">Впрыск</div><div class="num"><span id="tInj">0.0</span><small>мс</small></div></div>
-        <div class="card tile"><div class="lab">Зажигание</div><div class="num"><span id="tIgn">0</span><small>° до ВМТ</small></div></div>
-        <div class="card tile"><div class="lab">Коррекция смеси</div><div class="num"><span id="tAf">0</span><small>%</small></div></div>
-        <div class="card tile"><div class="lab">Холостой ход IAC</div><div class="num"><span id="tIac">0</span><small>шагов</small></div></div>
-      </div>
-
-      <div class="card">
-        <div class="rowline"><span class="lab">Последние 2 минуты</span><span class="sub" style="margin:0">обороты · температура</span></div>
-        <svg class="spark" id="spRpm" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points=""/></svg>
-        <svg class="spark" id="spEct" viewBox="0 0 100 30" preserveAspectRatio="none" style="margin-top:4px"><polyline points="" style="stroke:var(--warn)"/></svg>
       </div>
     </div>
   </section>
@@ -304,6 +350,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       </div>
     </div>
 
+    <h2>Приборы</h2>
+    <div class="card">
+      <div class="field"><span class="t">Цвет подсветки</span><div class="swatches" id="swatches"></div></div>
+      <div class="field"><span class="t">Датчики на странице «Датчики»</span><div class="chips" id="gaugeChips"></div><small>Выбери, что показывать (минимум два).</small></div>
+      <div class="field"><span class="t">Поворот экрана</span>
+        <div class="seg" id="segOrient"><button data-v="auto">Авто</button><button data-v="portrait">Портрет</button><button data-v="landscape">Альбом</button></div>
+        <small>«Авто» поворачивает экран по датчику, даже если автоповорот в шторке телефона выключен.</small></div>
+    </div>
+
     <h2>Вид и сигналы</h2>
     <div class="card">
       <div class="field"><span class="t">Тема</span><div class="seg" id="segTheme"><button data-v="auto">Авто</button><button data-v="dark">Тёмная</button><button data-v="light">Светлая</button></div></div>
@@ -313,6 +368,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <div class="field switch"><div><div class="t">Звук тревоги</div><small>При перегреве и отсечке</small></div><button role="switch" id="swSound" aria-label="Звук тревоги"></button></div>
       <div class="field switch"><div><div class="t">Вибрация</div><small>При тревоге</small></div><button role="switch" id="swVib" aria-label="Вибрация"></button></div>
       <div class="field switch"><div><div class="t">Зеркальный HUD</div><small>Для отражения от лобового стекла</small></div><button role="switch" id="swMirror" aria-label="Зеркальный HUD"></button></div>
+    </div>
+
+    <h2>Обновление</h2>
+    <div class="card">
+      <div class="rowline"><span class="lab">Версия</span><span class="num" id="verTxt">--</span></div>
+      <div class="sub" id="updStatus">Проверка обновлений доступна в приложении Android.</div>
+      <progress id="updProg" max="100" value="0" hidden></progress>
+      <div class="btns" style="margin-top:10px"><button class="btn" id="btnUpdCheck">Проверить обновления</button><button class="btn primary" id="btnUpdInstall" hidden>Скачать и установить</button></div>
+      <div class="field switch" style="margin-top:10px"><div><div class="t">Проверять при запуске</div><small>Нужен интернет: мобильные данные или Wi-Fi с интернетом</small></div><button role="switch" id="swAutoUpd" aria-label="Проверять обновления при запуске"></button></div>
     </div>
 
     <h2>Диагностика связи</h2>
@@ -395,6 +459,7 @@ const $ = id => document.getElementById(id);
 const NATIVE = typeof window.Android !== "undefined";
 const DEF = { source: "auto", ip: "auto", port: 502, unit: 1, theme: "auto", temp: "c", spd: "kmh",
   awake: true, sound: false, vib: true, mirror: false,
+  accent: "cyan", gauges: ["ect", "tps", "inj", "ign", "af1", "iac"], orient: "auto", autoUpdate: true,
   thDanger: 108, thHot: 100, thCold: 60, thShift: 5500, thCut: 6300 };
 let cfg = Object.assign({}, DEF);
 try { Object.assign(cfg, JSON.parse(localStorage.getItem("obd1.cfg") || "{}")); } catch (e) {}
@@ -403,7 +468,7 @@ function saveCfg() { try { localStorage.setItem("obd1.cfg", JSON.stringify(cfg))
 const S = {
   d: decode(new Array(12).fill(0)), adv: { lv: 0, text: "" }, advSt: { warmSince: 0 },
   mode: "demo", link: null, lastOk: 0, regs: null,
-  page: "dash", metric: "rpm", win: 300, recording: false, rec: [], events: [], lastAdvText: "", lastBeep: 0,
+  page: "dash", pg: 0, upd: null, metric: "rpm", win: 300, recording: false, rec: [], events: [], lastAdvText: "", lastBeep: 0,
   hist: { t: [], rpm: [], ect: [], speed: [], tps: [] },
   trip: { t0: 0, run: 0, moving: 0, km: 0, vmax: 0, rmax: 0, tmax: -99, hot: 0, over: 0, vsum: 0 }
 };
@@ -451,42 +516,110 @@ function startSource() {
   } catch (e) {}
   S.regs = null; S.lastOk = 0; S.link = null;
 }
-window.onBack = function () { if (!$("hud").hidden) { $("hud").hidden = true; return true; } if (S.page !== "dash") { showPage("dash"); return true; } return false; };
+window.onBack = function () { if (!$("hud").hidden) { $("hud").hidden = true; return true; } if (S.page === "dash" && S.pg !== 0) { $("pager").scrollTo({ left: 0, behavior: "smooth" }); return true; } if (S.page !== "dash") { showPage("dash"); return true; } return false; };
 
-// ---------------------------------------------------------------- приборы
+// ---------------------------------------------------------------- круглые приборы (стиль приборной панели)
 const NS = "http://www.w3.org/2000/svg";
 const GA0 = 135, GSW = 270, GMAX = 7000;
 const pol = (a, r) => { const t = a * Math.PI / 180; return [100 + r * Math.cos(t), 100 + r * Math.sin(t)]; };
 function arcD(a0, a1, r) { const p0 = pol(a0, r), p1 = pol(a1, r); return `M${p0[0].toFixed(2)},${p0[1].toFixed(2)} A${r},${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${p1[0].toFixed(2)},${p1[1].toFixed(2)}`; }
 function el(name, attrs, parent) { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
-const T = { val: null, dot: null, num: null, zones: [] };
-function buildTach() {
-  const svg = $("tach"); svg.textContent = "";
-  el("path", { d: arcD(GA0, GA0 + GSW, 78), class: "trk" }, svg);
-  T.zones = [
-    el("path", { class: "zone", stroke: "var(--warn)" }, svg),
-    el("path", { class: "zone", stroke: "var(--bad)" }, svg)
-  ];
-  T.val = el("path", { d: arcD(GA0, GA0 + GSW, 78), class: "val", pathLength: 100, "stroke-dasharray": "0 100", stroke: "var(--accent)" }, svg);
-  for (let v = 0; v <= GMAX; v += 500) {
-    const a = GA0 + GSW * v / GMAX, maj = v % 1000 === 0, p0 = pol(a, maj ? 62 : 65), p1 = pol(a, 69);
-    el("line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], class: "tick" + (maj ? " maj" : "") }, svg);
-    if (maj) { const pt = pol(a, 53); const t = el("text", { x: pt[0], y: pt[1] }, svg); t.textContent = v / 1000; }
+const sg = v => (v >= 0 ? "+" : "") + f1(v);
+
+// Описание приборов: подпись, значение из декодированных данных, формат, единица, цвет дуги
+const GD = {
+  rpm:   { n: "ОБОРОТЫ", chip: "Обороты", get: d => d.rpm, txt: f0, unit: () => "ОБ/МИН", col: d => d.rpm >= cfg.thCut ? "var(--bad)" : d.rpm >= cfg.thShift ? "var(--warn)" : "var(--accent)" },
+  speed: { n: "СКОРОСТЬ", chip: "Скорость", get: d => cvS(d.speed), txt: f0, unit: () => cfg.spd === "mph" ? "МИЛЬ/Ч" : "КМ/Ч" },
+  ect:   { n: "ТЕМП. ОЖ", chip: "Температура ОЖ", get: d => d.ectRaw < 6 ? null : cvT(d.ect), txt: f0, unit: () => cfg.temp === "f" ? "°F" : "°C",
+           col: d => d.ectRaw < 6 ? "var(--dim)" : d.ect < cfg.thCold ? "var(--cold)" : d.ect >= cfg.thDanger ? "var(--bad)" : d.ect >= cfg.thHot ? "var(--warn)" : "var(--accent)" },
+  tps:   { n: "ДРОССЕЛЬ", chip: "Дроссель", get: d => Math.min(100, d.tps / 0.9), txt: f0, unit: () => "%" },
+  inj:   { n: "ВПРЫСК", chip: "Впрыск", get: d => d.inj, txt: f1, unit: () => "МС" },
+  ign:   { n: "ЗАЖИГАНИЕ", chip: "Зажигание", get: d => d.ign, txt: f0, unit: () => "° ДО ВМТ" },
+  af1:   { n: "СМЕСЬ B1", chip: "Смесь B1", get: d => d.af1, txt: sg, unit: () => "%", col: d => Math.abs(d.af1) > 15 ? "var(--warn)" : "var(--accent)" },
+  af2:   { n: "СМЕСЬ B2", chip: "Смесь B2", get: d => d.af2, txt: sg, unit: () => "%", col: d => Math.abs(d.af2) > 15 ? "var(--warn)" : "var(--accent)" },
+  iac:   { n: "ХОЛ. ХОД", chip: "IAC", get: d => d.iac, txt: f0, unit: () => "ШАГОВ" },
+  vaf:   { n: "ВОЗДУХ VAF", chip: "VAF", get: d => d.vaf, txt: v => v.toFixed(2), unit: () => "В" }
+};
+const GORDER = ["rpm", "speed", "ect", "tps", "inj", "ign", "af1", "af2", "iac", "vaf"];
+const GCHIPS = ["ect", "tps", "inj", "ign", "af1", "af2", "iac", "vaf", "rpm", "speed"];
+function gRange(k) {
+  const F = cfg.temp === "f", M = cfg.spd === "mph";
+  switch (k) {
+    case "rpm": return { min: 0, max: GMAX, major: 1000, minor: 500, div: 1000, zones: [[cfg.thShift, cfg.thCut, "--warn"], [cfg.thCut, GMAX, "--bad"]] };
+    case "speed": return M ? { min: 0, max: 120, major: 20, minor: 10, lbl: 1 } : { min: 0, max: 200, major: 20, minor: 10, lbl: 2 };
+    case "ect": return { min: F ? 100 : 40, max: F ? 250 : 120, major: F ? 50 : 20, minor: 10,
+      zones: [[F ? 100 : 40, cvT(cfg.thCold), "--cold"], [cvT(cfg.thHot), cvT(cfg.thDanger), "--warn"], [cvT(cfg.thDanger), F ? 250 : 120, "--bad"]] };
+    case "tps": return { min: 0, max: 100, major: 20, minor: 10 };
+    case "inj": return { min: 0, max: 12, major: 2, minor: 1 };
+    case "ign": return { min: -10, max: 50, major: 10, minor: 5 };
+    case "af1": case "af2": return { min: -20, max: 20, major: 10, minor: 5, center: true, zones: [[-20, -15, "--warn"], [15, 20, "--warn"]] };
+    case "iac": return { min: 0, max: 200, major: 50, minor: 25 };
+    default: return { min: 0, max: 5, major: 1, minor: 0.5 };
   }
-  T.dot = el("circle", { cx: 178, cy: 100, r: 4.5, class: "dot", transform: "rotate(135 100 100)" }, svg);
-  T.num = el("text", { x: 100, y: 98, class: "rpmv" }, svg); T.num.textContent = "0";
-  const u = el("text", { x: 100, y: 122, class: "rpmu" }, svg); u.textContent = "ОБ/МИН";
-  setTachZones();
 }
-function setTachZones() {
-  const a = v => GA0 + GSW * Math.min(v, GMAX) / GMAX;
-  T.zones[0].setAttribute("d", arcD(a(cfg.thShift), a(cfg.thCut), 88));
-  T.zones[1].setAttribute("d", arcD(a(cfg.thCut), a(GMAX), 88));
+let DIALS = [];
+const dfrac = (r, v) => Math.max(0, Math.min(1, (v - r.min) / (r.max - r.min)));
+function makeDial(host, k) {
+  const r = gRange(k), g = GD[k];
+  const svg = el("svg", { viewBox: "0 0 200 200", role: "img", "aria-label": g.n });
+  const ang = v => GA0 + GSW * dfrac(r, v);
+  el("circle", { cx: 100, cy: 100, r: 97, class: "d-face" }, svg);
+  el("circle", { cx: 100, cy: 100, r: 91, class: "d-ring" }, svg);
+  (r.zones || []).forEach(z => { if (z[1] > z[0]) el("path", { d: arcD(ang(z[0]), ang(z[1]), 88), class: "d-zone", style: "stroke:var(" + z[2] + ")" }, svg); });
+  el("path", { d: arcD(GA0, GA0 + GSW, 80), class: "d-trk" }, svg);
+  const val = el("path", { d: arcD(GA0, GA0 + GSW, 80), class: "d-val", pathLength: 100, "stroke-dasharray": "0 300" }, svg);
+  const n = Math.round((r.max - r.min) / r.minor);
+  for (let i = 0; i <= n; i++) {
+    const v = r.min + i * r.minor, a = ang(v), q = (v - r.min) / r.major, maj = Math.abs(q - Math.round(q)) < 1e-6;
+    const p0 = pol(a, maj ? 64 : 68), p1 = pol(a, 74);
+    el("line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], class: "d-tick" + (maj ? " maj" : "") }, svg);
+    if (maj && Math.round(q) % (r.lbl || 1) === 0) {
+      const pt = pol(a, 52), t = el("text", { x: pt[0], y: pt[1], class: "d-lbl" }, svg);
+      const lv = v / (r.div || 1); t.textContent = Number.isInteger(lv) ? lv : lv.toFixed(1);
+    }
+  }
+  const t1 = el("text", { x: 100, y: 125, class: "d-title" }, svg); t1.textContent = g.n;
+  const num = el("text", { x: 100, y: 151, class: "d-num" }, svg); num.textContent = "--";
+  const un = el("text", { x: 100, y: 166, class: "d-unit" }, svg); un.textContent = g.unit();
+  const needle = el("g", { class: "d-needle" }, svg);
+  el("line", { x1: 90, y1: 100, x2: 150, y2: 100 }, needle);
+  el("circle", { cx: 100, cy: 100, r: 7, class: "d-hub" }, svg);
+  el("circle", { cx: 100, cy: 100, r: 2.4, class: "d-pin" }, svg);
+  host.textContent = ""; host.appendChild(svg);
+  const o = { k, r, val, needle, num, tv: r.min, cv: r.min };
+  applyDial(o); return o;
 }
-function setThermoZones() {
-  const p = c => Math.max(0, Math.min(100, (c - 40) / 80 * 100));
-  $("thermo").style.background = `linear-gradient(90deg, var(--cold) 0 ${p(cfg.thCold)}%, var(--ok) ${p(cfg.thCold)}% ${p(cfg.thHot - 2)}%, var(--warn) ${p(cfg.thHot - 2)}% ${p(cfg.thDanger)}%, var(--bad) ${p(cfg.thDanger)}% 100%)`;
+function applyDial(o) {
+  const r = o.r, f = dfrac(r, o.cv), z = r.center ? dfrac(r, 0) : 0, st = Math.min(z, f);
+  o.needle.setAttribute("transform", "rotate(" + (GA0 + GSW * f).toFixed(2) + " 100 100)");
+  o.val.setAttribute("stroke-dasharray", (Math.abs(f - z) * 100).toFixed(2) + " 300");
+  o.val.setAttribute("stroke-dashoffset", (-st * 100).toFixed(2));
 }
+function buildDials() {
+  DIALS = [];
+  [["dRpm", "rpm"], ["dSpeed", "speed"], ["dEct", "ect"], ["dTps", "tps"]].forEach(p => DIALS.push(makeDial($(p[0]), p[1])));
+  const grid = $("gaugeGrid"); grid.textContent = "";
+  GCHIPS.filter(k => cfg.gauges.includes(k)).forEach(k => { const h = document.createElement("div"); h.className = "dial"; grid.appendChild(h); DIALS.push(makeDial(h, k)); });
+  if (S.d) renderDials(S.d);
+}
+function renderDials(d) {
+  for (const o of DIALS) {
+    const g = GD[o.k], v = g.get(d);
+    if (v === null) { o.tv = o.r.min; o.num.textContent = "--"; } else { o.tv = v; o.num.textContent = g.txt(v); }
+    o.val.style.color = g.col ? g.col(d) : "var(--accent)";
+  }
+}
+(function loop() {
+  for (const o of DIALS) {
+    const dv = o.tv - o.cv;
+    if (Math.abs(dv) > (o.r.max - o.r.min) * 0.0005) { o.cv += dv * 0.22; applyDial(o); }
+  }
+  requestAnimationFrame(loop);
+})();
+
+const LIGHTS = [["CHECK", "dtc", "bad"], ["КНОК", "knock", "bad"], ["ЛЯМБДА", "o2loop", "ok"], ["A/C", "ac", ""], ["P/N", "pn", ""], ["ХОЛОД", "cold", "cold"], ["СТАРТЕР", "starter", "warn"]];
+function buildLights() { $("lights").innerHTML = LIGHTS.map((l, i) => `<span class="lt" id="lt${i}" data-k="${l[2]}">${l[0]}</span>`).join(""); }
+
 function spark(id, arr, mn, mx) {
   const n = Math.min(arr.length, 120), pts = [];
   for (let i = 0; i < n; i++) { const v = arr[arr.length - n + i]; pts.push((i / Math.max(1, n - 1) * 100).toFixed(1) + "," + (28 - (Math.max(mn, Math.min(mx, v)) - mn) / (mx - mn) * 26).toFixed(1)); }
@@ -494,24 +627,63 @@ function spark(id, arr, mn, mx) {
 }
 
 function renderDash(d, a, live) {
-  const pct = Math.min(100, d.rpm / GMAX * 100);
-  T.val.setAttribute("stroke-dasharray", pct.toFixed(1) + " 100");
-  T.val.setAttribute("stroke", d.rpm >= cfg.thCut ? "var(--bad)" : d.rpm >= cfg.thShift ? "var(--warn)" : "var(--accent)");
-  T.dot.setAttribute("transform", "rotate(" + (GA0 + GSW * Math.min(d.rpm, GMAX) / GMAX).toFixed(1) + " 100 100)");
-  T.num.textContent = f0(d.rpm);
   const adv = $("adv"); adv.dataset.lv = a.lv; $("advLvl").textContent = LV[a.lv]; $("advText").textContent = a.text;
-  $("vSpeed").textContent = f0(cvS(d.speed));
-  $("vTripKm").textContent = f1(cvD(S.trip.km));
-  const noEct = d.ectRaw < 6;
-  $("vEct").textContent = noEct ? "--" : f0(cvT(d.ect));
-  $("vEct").style.color = noEct ? "var(--dim)" : d.ect < cfg.thCold ? "var(--cold)" : d.ect >= cfg.thDanger ? "var(--bad)" : d.ect >= cfg.thHot ? "var(--warn)" : "var(--fg)";
-  $("thermoMark").style.left = Math.max(0, Math.min(100, (d.ect - 40) / 80 * 100)) + "%";
+  renderDials(d);
+  LIGHTS.forEach((l, i) => $("lt" + i).classList.toggle("on", !!d[l[1]]));
+  $("vTripKm").textContent = f1(cvD(S.trip.km)); $("vTripT").textContent = dur(S.trip.run);
   const tp = Math.min(100, d.tps / 0.9);
   $("vTps").textContent = f0(tp); $("barTps").style.width = tp + "%";
   $("tInj").textContent = f1(d.inj); $("tIgn").textContent = f0(d.ign); $("tIac").textContent = d.iac;
-  $("tAf").textContent = (d.af1 >= 0 ? "+" : "") + f1(d.af1);
+  $("tAf").textContent = sg(d.af1);
   const h = S.hist; spark("spRpm", h.rpm, 0, 7000); spark("spEct", h.ect, 20, 115);
 }
+
+// ---------------------------------------------------------------- цвет подсветки
+const ACC = { cyan: ["#38c6d6", "#0a8795", "Бирюзовый"], blue: ["#5aa8ff", "#2467b8", "Синий"], green: ["#47c981", "#17884f", "Зелёный"],
+  amber: ["#f2b134", "#a86a00", "Янтарный"], red: ["#ff5a4d", "#c2352c", "Красный"], violet: ["#a78bfa", "#6d4fd1", "Фиолетовый"] };
+const lightNow = () => cfg.theme === "light" || (cfg.theme === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
+function applyAccent() {
+  const c = ACC[cfg.accent] || ACC.cyan;
+  document.documentElement.style.setProperty("--accent", lightNow() ? c[1] : c[0]);
+  document.querySelectorAll("#swatches button").forEach(b => { b.style.background = ACC[b.dataset.v][lightNow() ? 1 : 0]; });
+}
+function buildSwatches() {
+  $("swatches").innerHTML = Object.keys(ACC).map(k => `<button data-v="${k}" aria-label="${ACC[k][2]}" aria-pressed="${cfg.accent === k}"></button>`).join("");
+  applyAccent();
+}
+function buildChips() {
+  $("gaugeChips").innerHTML = GCHIPS.map(k => `<button data-k="${k}" aria-pressed="${cfg.gauges.includes(k)}">${GD[k].chip}</button>`).join("");
+}
+
+// ---------------------------------------------------------------- обновление приложения
+window.onUpdate = function (o) { S.upd = o; renderUpd(); };
+function renderUpd() {
+  const o = S.upd, bar = $("updBar");
+  if (!NATIVE) { $("verTxt").textContent = "браузер"; return; }
+  let txt = "", show = false, canInstall = false, pct = -1;
+  if (o) {
+    const mb = o.size ? " (" + (o.size / 1048576).toFixed(1) + " МБ)" : "";
+    switch (o.state) {
+      case "checking": txt = "Проверяю…"; break;
+      case "none": txt = "Установлена последняя версия."; break;
+      case "available": txt = "Доступна новая сборка " + o.latest + mb + "."; show = canInstall = true; break;
+      case "downloading": txt = "Скачиваю: " + o.pct + "%"; pct = o.pct; show = true; break;
+      case "installing": txt = "Открываю установку…"; show = true; break;
+      case "perm": txt = "Разреши этому приложению установку и нажми «Установить» ещё раз."; show = canInstall = true; break;
+      case "error": txt = o.msg || "Ошибка."; canInstall = !!(S.updAvail); break;
+    }
+    if (o.state === "available" || o.state === "perm") S.updAvail = true;
+    if (o.state === "none") S.updAvail = false;
+    $("verTxt").textContent = (o.curName || "1.0") + " (сборка " + o.cur + ")";
+  }
+  $("updStatus").textContent = txt || "Нажми «Проверить обновления».";
+  $("btnUpdInstall").hidden = !canInstall;
+  const pr = $("updProg"); pr.hidden = pct < 0; if (pct >= 0) pr.value = pct;
+  bar.hidden = !show;
+  if (show) $("updTxt").textContent = o.state === "available" ? "Доступна сборка " + o.latest : txt;
+}
+function checkUpdate(silent) { try { if (NATIVE && Android.checkUpdate) Android.checkUpdate(!!silent); } catch (e) {} }
+function doInstall() { try { if (NATIVE && Android.installUpdate) Android.installUpdate(); } catch (e) {} }
 
 const PARAMS = [
   ["Впрыск", d => f1(d.inj), "мс"], ["Зажигание", d => f0(d.ign), "° до ВМТ"], ["IAC", d => d.iac, "шагов"], ["Дроссель", d => f0(d.tps), "°"],
@@ -673,7 +845,7 @@ function showPage(p) {
   window.scrollTo(0, 0); tick();
 }
 function setSeg(id, val, attr) { document.querySelectorAll("#" + id + " button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attr || "v"] === String(val)))); }
-function applyTheme() { if (cfg.theme === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", cfg.theme); setTimeout(() => { setThermoZones(); drawChart(); }, 30); }
+function applyTheme() { if (cfg.theme === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", cfg.theme); applyAccent(); setTimeout(() => { drawChart(); }, 30); }
 function setSwitch(id, on) { $(id).setAttribute("aria-checked", String(!!on)); }
 async function applyAwake() {
   try { if (NATIVE) Android.keepAwake(!!cfg.awake); else if (cfg.awake && navigator.wakeLock && document.visibilityState === "visible") { wake = await navigator.wakeLock.request("screen"); } else if (wake) { await wake.release(); wake = null; } } catch (e) {}
@@ -682,17 +854,17 @@ function refreshSettings() {
   setSeg("segSource", cfg.source); setSeg("segTheme", cfg.theme); setSeg("segTemp", cfg.temp); setSeg("segSpd", cfg.spd);
   $("inIp").value = cfg.ip === "auto" ? "" : cfg.ip; $("inPort").value = cfg.port; $("inUnit").value = cfg.unit;
   ["thDanger", "thHot", "thCold", "thShift", "thCut"].forEach(k => { $(k).value = cfg[k]; });
-  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror);
+  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSeg("segOrient", cfg.orient);
   $("srcHint").textContent = NATIVE ? "«Адаптер»: приложение подключается к Wi-Fi адаптера и читает данные по Modbus TCP." : "Это страница в браузере: живые данные доступны только в приложении Android, здесь работает демо.";
   document.querySelectorAll(".uTemp").forEach(e => { e.textContent = cfg.temp === "f" ? "°F" : "°C"; });
-  $("uSpeed").textContent = cfg.spd === "mph" ? "миль/ч" : "км/ч";
   document.querySelectorAll(".uDist").forEach(e => { e.textContent = cfg.spd === "mph" ? "миль" : "км"; });
 }
 
 let inited = false;
 function init() {
   if (inited) return; inited = true;
-  buildTach(); buildData(); setThermoZones(); applyTheme(); refreshSettings();
+  buildData(); buildLights(); buildSwatches(); buildChips(); applyTheme(); refreshSettings(); buildDials(); renderUpd();
+  try { if (NATIVE && Android.version) { const v = Android.version(); if (v) $("verTxt").textContent = v; } if (NATIVE && Android.setOrientation) Android.setOrientation(cfg.orient); } catch (e) {}
   $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (b) showPage(b.dataset.p); });
   $("btnHud").addEventListener("click", () => { $("hud").classList.toggle("mirror", !!cfg.mirror); $("hud").hidden = false; tick(); });
   $("hud").addEventListener("click", () => { $("hud").hidden = true; });
@@ -713,17 +885,31 @@ function init() {
   });
   $("segSource").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.source = b.dataset.v; saveCfg(); refreshSettings(); startSource(); } });
   $("segTheme").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.theme = b.dataset.v; saveCfg(); refreshSettings(); applyTheme(); } });
-  $("segTemp").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.temp = b.dataset.v; saveCfg(); refreshSettings(); } });
-  $("segSpd").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.spd = b.dataset.v; saveCfg(); refreshSettings(); } });
+  $("segTemp").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.temp = b.dataset.v; saveCfg(); refreshSettings(); buildDials(); } });
+  $("segSpd").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.spd = b.dataset.v; saveCfg(); refreshSettings(); buildDials(); } });
   $("btnApplySrc").addEventListener("click", () => {
     const ip = $("inIp").value.trim(); cfg.ip = ip && ip !== "авто" && ip !== "auto" ? ip : "auto";
     cfg.port = Math.max(1, Math.min(65535, +$("inPort").value || 502)); cfg.unit = Math.max(0, Math.min(255, +$("inUnit").value || 1));
     saveCfg(); refreshSettings(); startSource(); toast("Переподключение…");
   });
-  ["thDanger", "thHot", "thCold", "thShift", "thCut"].forEach(k => $(k).addEventListener("change", () => { const v = +$(k).value; if (v > 0) cfg[k] = v; $(k).value = cfg[k]; saveCfg(); setTachZones(); setThermoZones(); }));
+  ["thDanger", "thHot", "thCold", "thShift", "thCut"].forEach(k => $(k).addEventListener("change", () => { const v = +$(k).value; if (v > 0) cfg[k] = v; $(k).value = cfg[k]; saveCfg(); buildDials(); }));
   const sw = (id, key, fn) => $(id).addEventListener("click", () => { cfg[key] = !cfg[key]; saveCfg(); setSwitch(id, cfg[key]); if (fn) fn(); });
-  sw("swAwake", "awake", applyAwake); sw("swSound", "sound", () => { if (cfg.sound) beep(); }); sw("swVib", "vib", () => { if (cfg.vib) alarmTest(); }); sw("swMirror", "mirror");
-  window.addEventListener("resize", () => drawChart());
+  sw("swAutoUpd", "autoUpdate"); sw("swAwake", "awake", applyAwake); sw("swSound", "sound", () => { if (cfg.sound) beep(); }); sw("swVib", "vib", () => { if (cfg.vib) alarmTest(); }); sw("swMirror", "mirror");
+  $("swatches").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg.accent = b.dataset.v; saveCfg(); document.querySelectorAll("#swatches button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); applyAccent(); drawChart(); });
+  $("gaugeChips").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k, i = cfg.gauges.indexOf(k);
+    if (i >= 0) { if (cfg.gauges.length <= 2) return toast("Нужно оставить минимум два датчика"); cfg.gauges.splice(i, 1); } else cfg.gauges.push(k);
+    saveCfg(); buildChips(); buildDials();
+  });
+  $("segOrient").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg.orient = b.dataset.v; saveCfg(); refreshSettings(); try { if (NATIVE && Android.setOrientation) Android.setOrientation(cfg.orient); } catch (x) {} });
+  $("btnUpdCheck").addEventListener("click", () => { if (!NATIVE) return toast("Обновление работает только в приложении Android"); checkUpdate(false); });
+  $("btnUpdInstall").addEventListener("click", doInstall); $("updGo").addEventListener("click", doInstall);
+  const pager = $("pager"), snap = () => { const c = pager.children[S.pg]; if (c) pager.scrollTo({ left: c.offsetLeft, behavior: "auto" }); };
+  pager.addEventListener("scroll", () => { const i = Math.round(pager.scrollLeft / (pager.clientWidth + 12)); if (i !== S.pg && i >= 0 && i < 3) { S.pg = i; setSeg("segPg", i, "i"); } }, { passive: true });
+  $("segPg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pager.scrollTo({ left: pager.children[+b.dataset.i].offsetLeft, behavior: "smooth" }); });
+  window.addEventListener("resize", () => { drawChart(); snap(); });
+  if (window.matchMedia) { try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyAccent); } catch (x) {} }
+  if (NATIVE && cfg.autoUpdate) setTimeout(() => checkUpdate(true), 4000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") applyAwake(); });
   applyAwake(); startSource(); tick(); setInterval(tick, 250);
 }

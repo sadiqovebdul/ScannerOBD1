@@ -36,8 +36,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk ScannerOBD1.apk
+          printf 'Сборка %s. Скачай ScannerOBD1.apk на телефон и установи.\n\nversionCode: %s\n' "${{ github.run_number }}" "${{ github.run_number }}" > notes.txt
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest ScannerOBD1.apk \
             --target "${{ github.sha }}" \
             --title "Сканер OBD-1: последняя сборка" \
-            --notes "Скачай ScannerOBD1.apk на телефон и установи (разреши установку из этого источника)."
+            --notes-file notes.txt

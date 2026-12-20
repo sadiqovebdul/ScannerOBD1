@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
+// В облачной сборке номер берётся из номера запуска GitHub Actions: каждое новое издание больше предыдущего.
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+
 android {
     namespace 'ru.scanner.obd1'
     compileSdk 34
@@ -10,8 +13,8 @@ android {
         applicationId 'ru.scanner.obd1'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode buildNumber
+        versionName "1.${buildNumber}"
     }
 
     // Один и тот же ключ для всех сборок, чтобы новые версии ставились поверх старых.
