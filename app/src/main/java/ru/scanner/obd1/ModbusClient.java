@@ -174,6 +174,47 @@ public class ModbusClient {
         }
     }
 
+
+    /**
+     * Запись одного "койла" (функция 05). У адаптера это тумблеры режима:
+     * койл 14 = E1+TE2 (данные ЭБУ), койл 12 = E1+TE1 (диагностика, мигание лампы Check Engine).
+     * Номера взяты из проекта Virtuino (кнопки "TE2" и "TE1", Modbus-функция 0, адреса 14 и 12).
+     * true, если адаптер подтвердил запись. Причина отказа в lastErr.
+     */
+    public synchronized boolean writeCoil(int addr, boolean on) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            if (!ensureConnected()) { lastTry = 0; continue; }
+            try {
+                int t = ++tid & 0xFFFF;
+                int v = on ? 0xFF00 : 0;
+                byte[] req = {
+                    (byte) (t >> 8), (byte) t, 0, 0, 0, 6, (byte) unit, 5,
+                    (byte) (addr >> 8), (byte) addr, (byte) (v >> 8), (byte) v
+                };
+                int stale = in.available();
+                while (stale > 0) { in.skip(stale); stale = in.available(); }
+                out.write(req);
+                out.flush();
+                byte[] head = new byte[9];
+                readFully(head, 0, 9);
+                int rfc = head[7] & 0xFF;
+                if (rfc == (5 | 0x80)) {
+                    lastErr = "запись койла " + addr + ": исключение " + (head[8] & 0xFF);
+                    return false;
+                }
+                if (rfc != 5) { close(); lastErr = "запись койла " + addr + ": битый ответ"; continue; }
+                byte[] rest = new byte[3];      // ответ повторяет запрос: адрес (2) + значение (2), один байт уже в head[8]
+                readFully(rest, 0, 3);
+                return true;
+            } catch (IOException e) {
+                close();
+                lastErr = "запись койла " + addr + ": нет ответа";
+                lastTry = 0;
+            }
+        }
+        return false;
+    }
+
     private boolean fail(int st, int exc) {
         switch (st) {
             case TIMEOUT: lastErr = "нет ответа от адаптера"; break;

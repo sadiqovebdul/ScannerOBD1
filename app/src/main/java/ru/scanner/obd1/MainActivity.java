@@ -52,6 +52,9 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private volatile int generation = 0;
+    /** 0 = данные ЭБУ (E1+TE2), 1 = диагностика (E1+TE1). */
+    private volatile int wantMode = 0;
+    private volatile int appliedMode = -1;
     private volatile boolean visible = true;
     private volatile Network wifiNet;
     private volatile Network cbNet;
@@ -243,6 +246,8 @@ public class MainActivity extends Activity {
                 addLog(l);
             }
         };
+        appliedMode = -1;
+        int modeTries = 0;
         String target = null;
         Network bound = null;
         boolean everOk = false;
@@ -300,10 +305,26 @@ public class MainActivity extends Activity {
                     target = found;
                 }
                 mc.setTarget(target, port, unit);
+                appliedMode = -1;
                 fails = 0;
             }
             boolean ok = mc.poll(regs);
             if (gen != generation) break;
+            if (mc.connected() || ok) {
+                int wm = wantMode;
+                if (appliedMode != wm) {
+                    boolean w1 = wm == 0 ? mc.writeCoil(12, false) : mc.writeCoil(14, false);
+                    boolean w2 = wm == 0 ? mc.writeCoil(14, true) : mc.writeCoil(12, true);
+                    if (w1 && w2) {
+                        appliedMode = wm;
+                        modeTries = 0;
+                        addLog(wm == 0 ? "Режим: данные ЭБУ (E1+TE2)" : "Режим: диагностика (E1+TE1)");
+                    } else {
+                        addLog("Не удалось переключить режим: " + mc.lastErr);
+                        if (++modeTries >= 3) { appliedMode = wm; modeTries = 0; }
+                    }
+                }
+            }
             if (ok) {
                 fails = 0;
                 if (!everOk) {
@@ -353,6 +374,8 @@ public class MainActivity extends Activity {
             o.put("errn", mc.errCount);
             o.put("err", mc.lastErr);
             o.put("seen", everOk);
+            o.put("mode", wantMode);
+            o.put("modeOk", appliedMode == wantMode);
             o.put("log", logJson());
             JSONArray r = new JSONArray();
             for (int a = ModbusClient.REG_FIRST; a < ModbusClient.REG_FIRST + ModbusClient.REG_COUNT; a++) r.put(regs[a]);
@@ -370,6 +393,11 @@ public class MainActivity extends Activity {
 
     /** Методы, доступные странице как window.Android.* */
     private class Bridge {
+        @JavascriptInterface
+        public void setMode(int m) {
+            wantMode = m == 1 ? 1 : 0;
+        }
+
         @JavascriptInterface
         public void start(final String ip, final int port, final int unit) {
             final int gen = ++generation;

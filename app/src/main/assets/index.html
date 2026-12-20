@@ -347,7 +347,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     </div>
     <h2 id="dtcH">Коды ошибок Toyota (OBD-1)</h2>
     <div class="card" id="dtcCard">
-      <div class="sub" style="margin:0 0 10px">Адаптер сообщает только факт «есть ошибка» (лампа CHECK). Номер кода читается по миганию лампы: замкни контакты <b>TE1 и E1</b> в диагностическом разъёме, включи зажигание (двигатель не запускай) и считай вспышки: первая серия вспышек — десятки, пауза, вторая серия — единицы. Частое ровное мигание — ошибок нет. В однозначной системе (с датчиком давления во впуске) код — просто число вспышек.</div>
+      <div class="field" style="margin:0 0 10px"><span class="t">Режим адаптера</span>
+        <div class="seg" id="segEcu"><button data-v="data">Данные (E1+TE2)</button><button data-v="diag">Диагностика (E1+TE1)</button></div>
+        <div class="sub" id="ecuInfo" style="margin-top:6px"></div></div>
+      <div class="sub" style="margin:0 0 10px">Адаптер сообщает только факт «есть ошибка» (лампа CHECK). Номер кода читается по миганию лампы: переключи режим на «Диагностика» (это замыкает E1 и TE1, как перемычка в разъёме), включи зажигание (двигатель не запускай) и считай вспышки лампы Check Engine на приборной панели автомобиля: первая серия вспышек — десятки, пауза, вторая серия — единицы. Частое ровное мигание — ошибок нет. Потом верни режим «Данные», иначе приборы не получат данных ЭБУ. В однозначной системе (с датчиком давления во впуске) код — просто число вспышек.</div>
       <div class="field" style="margin:0 0 6px"><input type="text" id="dtcQ" placeholder="Код или слово: 22, кислород, дроссель…" autocomplete="off" inputmode="search"></div>
       <div id="dtcList"></div>
       <div class="sub">Коды 16, 42, 43 и 51 не хранятся в памяти ЭБУ: они видны только при включённом зажигании и стираются при его выключении. Таблица из руководства по Toyota; для конкретного двигателя набор кодов может быть короче. Стереть коды: снять предохранитель EFI (или клемму АКБ) минимум на 30 секунд.</div>
@@ -501,6 +504,7 @@ try { Object.assign(cfg, JSON.parse(localStorage.getItem("obd1.cfg") || "{}")); 
 function saveCfg() { try { localStorage.setItem("obd1.cfg", JSON.stringify(cfg)); } catch (e) {} }
 
 const S = {
+  ecu: "data",
   d: decode(new Array(12).fill(0)), adv: { lv: 0, text: "" }, advSt: { warmSince: 0 },
   mode: "demo", link: null, lastOk: 0, regs: null,
   page: "dash", pg: 0, upd: null, metric: "rpm", win: 300, recording: false, rec: [], events: [], lastAdvText: "", lastBeep: 0,
@@ -543,6 +547,7 @@ window.onBridgeData = function (o) {
 };
 function startSource() {
   S.mode = (cfg.source === "demo" || !NATIVE) ? "demo" : "adapter";
+  S.ecu = "data"; pushMode();
   try {
     if (NATIVE) {
       if (S.mode === "adapter") Android.start(cfg.ip && cfg.ip !== "авто" ? cfg.ip : "auto", cfg.port | 0, cfg.unit | 0);
@@ -818,6 +823,15 @@ const DTC = [
     [53, "Система управления с обратной связью по детонации"], [54, "Промежуточный теплообменник наддувочного воздуха или цепь управления"], [55, "Датчик детонации или его цепь"]]]
 ];
 let dtcQ = "";
+function pushMode() { try { if (NATIVE && Android.setMode) Android.setMode(S.ecu === "diag" ? 1 : 0); } catch (e) {} }
+function renderEcu() {
+  setSeg("segEcu", S.ecu);
+  const l = S.link;
+  let t = S.ecu === "diag" ? "Диагностика: ЭБУ мигает лампой Check Engine, приборы данных не показывают." : "Данные: ЭБУ передаёт скорость, обороты, температуру и остальное.";
+  if (S.mode === "demo") t += " В демо-режиме адаптер не управляется.";
+  else if (NATIVE && l && l.seen && l.modeOk === false) t += " Переключаю…";
+  setT($("ecuInfo"), t);
+}
 function renderDtc() {
   const q = dtcQ.trim().toLowerCase(); let out = "", n = 0;
   DTC.forEach(g => {
@@ -830,6 +844,7 @@ function renderDtc() {
 function openDtc() { showPage("log"); setTimeout(() => { try { $("dtcH").scrollIntoView({ block: "start" }); } catch (e) {} }, 60); }
 
 function renderLog() {
+  renderEcu();
   setH($("evList"), S.events.length ? S.events.map(e => `<div class="ev" data-lv="${e.lv}"><time>${clock(e.ts)}</time><b>${e.text}</b><span>ОЖ ${f0(cvT(e.ect))}° · ${f0(e.rpm)} об/мин · ${f0(cvS(e.speed))} ${cfg.spd === "mph" ? "миль/ч" : "км/ч"}</span></div>`).join("") : '<div class="empty">Событий пока нет. Здесь появятся предупреждения: перегрев, детонация, ошибки.</div>');
   setH($("recInfo"), S.recording ? '<span class="rec"></span>идёт запись, строк: ' + S.rec.length : (S.rec.length ? "остановлена, строк: " + S.rec.length : "выключена"));
   setT($("btnRec"), S.recording ? "Остановить запись" : "Начать запись");
@@ -870,12 +885,15 @@ function tick(force) {
   let a;
   if (live) a = advise(d, now, S.advSt, cfg);
   else a = { lv: 2, text: S.link && S.link.wifi === false ? "Нет Wi-Fi адаптера. Подключись к его сети" : S.link && S.link.search ? "Ищу адаптер в сети Wi-Fi…" : "Нет связи с адаптером. Проверь питание, зажигание и что Virtuino закрыт" };
+  const diag = S.ecu === "diag" && S.mode === "adapter" && live;
+  if (diag) a = { lv: 2, text: "Режим диагностики: считай вспышки лампы Check Engine, потом включи «Данные»" };
   S.adv = a;
 
   // статус
   let st = "ok", txt = "ЭБУ ОК";
   if (S.mode === "demo") { st = "demo"; txt = "ДЕМО"; }
   else if (!live) { const nw = S.link && S.link.wifi === false; st = nw ? "bad" : "warn"; txt = nw ? "НЕТ WI-FI" : S.link && S.link.search ? "ПОИСК…" : "АДАПТЕР…"; }
+  else if (diag) { st = "warn"; txt = "ДИАГНОСТИКА"; }
   else if (!d.alive) { st = "warn"; txt = "ЗАЖИГАНИЕ?"; }
   if ($("chip").dataset.st !== st) $("chip").dataset.st = st; setT($("chipTxt"), txt);
 
@@ -958,6 +976,7 @@ function init() {
   try { if (NATIVE && Android.version) { const v = Android.version(); if (v) $("verTxt").textContent = v; } if (NATIVE && Android.setOrientation) Android.setOrientation(cfg.orient); } catch (e) {}
   $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (b) showPage(b.dataset.p); });
   renderDtc();
+  $("segEcu").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S.ecu = b.dataset.v; pushMode(); renderEcu(); toast(S.ecu === "diag" ? "Диагностика: смотри на лампу Check Engine" : "Режим данных"); });
   $("dtcQ").addEventListener("input", e => { dtcQ = e.target.value; renderDtc(); });
   $("lights").addEventListener("click", e => { if (e.target.closest(".lt") && e.target.textContent === "CHECK") openDtc(); });
   $("btnHud").addEventListener("click", () => { $("hud").classList.toggle("mirror", !!cfg.mirror); $("hud").hidden = false; tick(); });
