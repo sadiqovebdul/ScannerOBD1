@@ -73,20 +73,22 @@ button { cursor: pointer; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 35%, transparent); } }
 
 /* круглые приборы */
-.dial { width: min(100%, calc(100vh - var(--chrome, 0px))); aspect-ratio: 1 / 1; margin: 0 auto; }
+.dial { width: min(100%, calc(100vh - var(--chrome, 0px))); aspect-ratio: 1 / 1; margin: 0 auto; contain: layout paint style; }
 .dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .d-face { fill: var(--s1); stroke: var(--line); stroke-width: 1.5; }
 .d-ring { fill: none; stroke: var(--line); stroke-width: .8; opacity: .7; }
 .d-zone { fill: none; stroke-width: 2.6; opacity: .95; }
 .d-trk { fill: none; stroke: var(--track); stroke-width: 7; stroke-linecap: round; }
-.d-val { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 3.5px currentColor); }
+.d-val, .d-glow { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray .26s linear, stroke-dashoffset .26s linear, color .3s; }
+.d-glow { stroke-width: 13; opacity: .16; }
 .d-tick { stroke: var(--dim); stroke-width: 1; opacity: .8; }
 .d-tick.maj { stroke: var(--fg); stroke-width: 1.8; opacity: 1; }
 .d-lbl { fill: var(--dim); font: 600 10px var(--disp); text-anchor: middle; dominant-baseline: central; }
 .d-title { fill: var(--dim); font: 600 8.6px var(--disp); letter-spacing: .16em; text-anchor: middle; }
 .d-num { fill: var(--fg); font: 600 26px var(--disp); text-anchor: middle; font-variant-numeric: tabular-nums; }
 .d-unit { fill: var(--dim); font: 600 8.6px var(--disp); letter-spacing: .16em; text-anchor: middle; }
-.d-needle line { stroke: var(--fg); stroke-width: 2.6; stroke-linecap: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.d-needle { transform-origin: 100px 100px; transition: transform .26s cubic-bezier(.25,.7,.3,1); }
+.d-needle line { stroke: var(--fg); stroke-width: 2.6; stroke-linecap: round; }
 .d-hub { fill: var(--s2); stroke: var(--accent); stroke-width: 2.4; }
 .d-pin { fill: var(--accent); }
 
@@ -525,6 +527,9 @@ const pol = (a, r) => { const t = a * Math.PI / 180; return [100 + r * Math.cos(
 function arcD(a0, a1, r) { const p0 = pol(a0, r), p1 = pol(a1, r); return `M${p0[0].toFixed(2)},${p0[1].toFixed(2)} A${r},${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${p1[0].toFixed(2)},${p1[1].toFixed(2)}`; }
 function el(name, attrs, parent) { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
 const sg = v => (v >= 0 ? "+" : "") + f1(v);
+// запись в DOM только при изменении (лишние записи вызывают пересчёт стилей и раскладки)
+function setT(e, v) { v = String(v); if (e.__t !== v) { e.__t = v; e.textContent = v; } }
+function setH(e, v) { if (e.__h !== v) { e.__h = v; e.innerHTML = v; } }
 
 // Описание приборов: подпись, значение из декодированных данных, формат, единица, цвет дуги
 const GD = {
@@ -567,7 +572,8 @@ function makeDial(host, k) {
   el("circle", { cx: 100, cy: 100, r: 91, class: "d-ring" }, svg);
   (r.zones || []).forEach(z => { if (z[1] > z[0]) el("path", { d: arcD(ang(z[0]), ang(z[1]), 88), class: "d-zone", style: "stroke:var(" + z[2] + ")" }, svg); });
   el("path", { d: arcD(GA0, GA0 + GSW, 80), class: "d-trk" }, svg);
-  const val = el("path", { d: arcD(GA0, GA0 + GSW, 80), class: "d-val", pathLength: 100, "stroke-dasharray": "0 300" }, svg);
+  const glow = el("path", { d: arcD(GA0, GA0 + GSW, 80), class: "d-glow", pathLength: 100 }, svg);
+  const val = el("path", { d: arcD(GA0, GA0 + GSW, 80), class: "d-val", pathLength: 100 }, svg);
   const n = Math.round((r.max - r.min) / r.minor);
   for (let i = 0; i <= n; i++) {
     const v = r.min + i * r.minor, a = ang(v), q = (v - r.min) / r.major, maj = Math.abs(q - Math.round(q)) < 1e-6;
@@ -586,36 +592,34 @@ function makeDial(host, k) {
   el("circle", { cx: 100, cy: 100, r: 7, class: "d-hub" }, svg);
   el("circle", { cx: 100, cy: 100, r: 2.4, class: "d-pin" }, svg);
   host.textContent = ""; host.appendChild(svg);
-  const o = { k, r, val, needle, num, tv: r.min, cv: r.min };
+  const o = { k, r, val, glow, needle, num, tv: r.min, grp: host.dataset.grp | 0, col: "", rot: "", dash: "", off: "" };
   applyDial(o); return o;
 }
 function applyDial(o) {
-  const r = o.r, f = dfrac(r, o.cv), z = r.center ? dfrac(r, 0) : 0, st = Math.min(z, f);
-  o.needle.setAttribute("transform", "rotate(" + (GA0 + GSW * f).toFixed(2) + " 100 100)");
-  o.val.setAttribute("stroke-dasharray", (Math.abs(f - z) * 100).toFixed(2) + " 300");
-  o.val.setAttribute("stroke-dashoffset", (-st * 100).toFixed(2));
+  const r = o.r, f = dfrac(r, o.tv), z = r.center ? dfrac(r, 0) : 0, st = Math.min(z, f);
+  const rot = "rotate(" + (GA0 + GSW * f).toFixed(1) + "deg)", dash = (Math.abs(f - z) * 100).toFixed(1) + " 300", off = (-st * 100).toFixed(1);
+  if (rot !== o.rot) { o.rot = rot; o.needle.style.transform = rot; }
+  if (dash !== o.dash) { o.dash = dash; o.val.style.strokeDasharray = dash; o.glow.style.strokeDasharray = dash; }
+  if (off !== o.off) { o.off = off; o.val.style.strokeDashoffset = off; o.glow.style.strokeDashoffset = off; }
 }
 function buildDials() {
   DIALS = [];
-  [["dRpm", "rpm"], ["dSpeed", "speed"], ["dEct", "ect"], ["dTps", "tps"]].forEach(p => DIALS.push(makeDial($(p[0]), p[1])));
+  [["dRpm", "rpm"], ["dSpeed", "speed"], ["dEct", "ect"], ["dTps", "tps"]].forEach(p => { $(p[0]).dataset.grp = 0; DIALS.push(makeDial($(p[0]), p[1])); });
   const grid = $("gaugeGrid"); grid.textContent = "";
-  GCHIPS.filter(k => cfg.gauges.includes(k)).forEach(k => { const h = document.createElement("div"); h.className = "dial"; grid.appendChild(h); DIALS.push(makeDial(h, k)); });
+  GCHIPS.filter(k => cfg.gauges.includes(k)).forEach(k => { const h = document.createElement("div"); h.className = "dial"; h.dataset.grp = 1; grid.appendChild(h); DIALS.push(makeDial(h, k)); });
   if (S.d) renderDials(S.d);
 }
 function renderDials(d) {
+  // обновляем только приборы той страницы, что сейчас на экране
   for (const o of DIALS) {
+    if (o.grp !== S.pg) continue;
     const g = GD[o.k], v = g.get(d);
-    if (v === null) { o.tv = o.r.min; o.num.textContent = "--"; } else { o.tv = v; o.num.textContent = g.txt(v); }
-    o.val.style.color = g.col ? g.col(d) : "var(--accent)";
+    if (v === null) { o.tv = o.r.min; setT(o.num, "--"); } else { o.tv = v; setT(o.num, g.txt(v)); }
+    applyDial(o);
+    const c = g.col ? g.col(d) : "var(--accent)";
+    if (c !== o.col) { o.col = c; o.val.style.color = c; o.glow.style.color = c; }
   }
 }
-(function loop() {
-  for (const o of DIALS) {
-    const dv = o.tv - o.cv;
-    if (Math.abs(dv) > (o.r.max - o.r.min) * 0.0005) { o.cv += dv * 0.22; applyDial(o); }
-  }
-  requestAnimationFrame(loop);
-})();
 
 const LIGHTS = [["CHECK", "dtc", "bad"], ["КНОК", "knock", "bad"], ["ЛЯМБДА", "o2loop", "ok"], ["A/C", "ac", ""], ["P/N", "pn", ""], ["ХОЛОД", "cold", "cold"], ["СТАРТЕР", "starter", "warn"]];
 function buildLights() { $("lights").innerHTML = LIGHTS.map((l, i) => `<span class="lt" id="lt${i}" data-k="${l[2]}">${l[0]}</span>`).join(""); }
@@ -627,15 +631,19 @@ function spark(id, arr, mn, mx) {
 }
 
 function renderDash(d, a, live) {
-  const adv = $("adv"); adv.dataset.lv = a.lv; $("advLvl").textContent = LV[a.lv]; $("advText").textContent = a.text;
+  const adv = $("adv"); if (adv.dataset.lv !== String(a.lv)) adv.dataset.lv = a.lv;
+  setT($("advLvl"), LV[a.lv]); setT($("advText"), a.text);
   renderDials(d);
-  LIGHTS.forEach((l, i) => $("lt" + i).classList.toggle("on", !!d[l[1]]));
-  $("vTripKm").textContent = f1(cvD(S.trip.km)); $("vTripT").textContent = dur(S.trip.run);
-  const tp = Math.min(100, d.tps / 0.9);
-  $("vTps").textContent = f0(tp); $("barTps").style.width = tp + "%";
-  $("tInj").textContent = f1(d.inj); $("tIgn").textContent = f0(d.ign); $("tIac").textContent = d.iac;
-  $("tAf").textContent = sg(d.af1);
-  const h = S.hist; spark("spRpm", h.rpm, 0, 7000); spark("spEct", h.ect, 20, 115);
+  if (S.pg === 0) {
+    LIGHTS.forEach((l, i) => { const e = $("lt" + i), on = !!d[l[1]]; if (e.__on !== on) { e.__on = on; e.classList.toggle("on", on); } });
+    setT($("vTripKm"), f1(cvD(S.trip.km))); setT($("vTripT"), dur(S.trip.run));
+  } else if (S.pg === 2) {
+    const tp = Math.min(100, d.tps / 0.9);
+    setT($("vTps"), f0(tp)); const bw = tp.toFixed(0) + "%"; if ($("barTps").__w !== bw) { $("barTps").__w = bw; $("barTps").style.width = bw; }
+    setT($("tInj"), f1(d.inj)); setT($("tIgn"), f0(d.ign)); setT($("tIac"), d.iac); setT($("tAf"), sg(d.af1));
+    const h = S.hist;
+    if (S.sparkN !== h.t.length || h.t.length >= 900) { S.sparkN = h.t.length; spark("spRpm", h.rpm, 0, 7000); spark("spEct", h.ect, 20, 115); }
+  }
 }
 
 // ---------------------------------------------------------------- цвет подсветки
@@ -698,9 +706,9 @@ function buildData() {
   $("flags").innerHTML = FLAGS.map((f, i) => `<div class="flag" id="fl${i}" data-k="${f[2] || ""}"><i></i>${f[0]}</div>`).join("");
 }
 function renderData(d) {
-  PARAMS.forEach((p, i) => { $("pv" + i).textContent = p[1](d); });
+  PARAMS.forEach((p, i) => setT($("pv" + i), p[1](d)));
   document.querySelectorAll(".pu9").forEach(e => { e.textContent = cfg.spd === "mph" ? "миль/ч" : "км/ч"; });
-  FLAGS.forEach((f, i) => $("fl" + i).classList.toggle("on", !!d[f[1]]));
+  FLAGS.forEach((f, i) => { const e = $("fl" + i), on = !!d[f[1]]; if (e.__on !== on) { e.__on = on; e.classList.toggle("on", on); } });
 }
 
 function renderTrip() {
@@ -708,7 +716,7 @@ function renderTrip() {
   const st = [["Время в пути", dur(t.run), ""], ["Пройдено", f1(cvD(t.km)), cfg.spd === "mph" ? "миль" : "км"], ["Макс. скорость", f0(cvS(t.vmax)), cfg.spd === "mph" ? "миль/ч" : "км/ч"],
     ["Средняя в движении", f0(cvS(avg)), cfg.spd === "mph" ? "миль/ч" : "км/ч"], ["Макс. обороты", f0(t.rmax), "об/мин"], ["Макс. ОЖ", t.tmax > -90 ? f0(cvT(t.tmax)) : "--", cfg.temp === "f" ? "°F" : "°C"],
     ["Время выше порога «горячо»", dur(t.hot), ""], ["Время выше порога переключения", dur(t.over), ""]];
-  $("stats").innerHTML = st.map(s => `<div class="card stat"><div class="lab">${s[0]}</div><div class="num">${s[1]}<small>${s[2]}</small></div></div>`).join("");
+  setH($("stats"), st.map(s => `<div class="card stat"><div class="lab">${s[0]}</div><div class="num">${s[1]}<small>${s[2]}</small></div></div>`).join(""));
   drawChart();
 }
 const METRIC = { rpm: ["Обороты", "об/мин", v => v, 0, 7000], ect: ["Температура ОЖ", "", v => cvT(v), 20, 120], speed: ["Скорость", "", v => cvS(v), 0, 140], tps: ["Дроссель", "°", v => v, 0, 90] };
@@ -743,9 +751,9 @@ function drawChart() {
 }
 
 function renderLog() {
-  $("evList").innerHTML = S.events.length ? S.events.map(e => `<div class="ev" data-lv="${e.lv}"><time>${clock(e.ts)}</time><b>${e.text}</b><span>ОЖ ${f0(cvT(e.ect))}° · ${f0(e.rpm)} об/мин · ${f0(cvS(e.speed))} ${cfg.spd === "mph" ? "миль/ч" : "км/ч"}</span></div>`).join("") : '<div class="empty">Событий пока нет. Здесь появятся предупреждения: перегрев, детонация, ошибки.</div>';
-  $("recInfo").innerHTML = S.recording ? '<span class="rec"></span>идёт запись, строк: ' + S.rec.length : (S.rec.length ? "остановлена, строк: " + S.rec.length : "выключена");
-  $("btnRec").textContent = S.recording ? "Остановить запись" : "Начать запись";
+  setH($("evList"), S.events.length ? S.events.map(e => `<div class="ev" data-lv="${e.lv}"><time>${clock(e.ts)}</time><b>${e.text}</b><span>ОЖ ${f0(cvT(e.ect))}° · ${f0(e.rpm)} об/мин · ${f0(cvS(e.speed))} ${cfg.spd === "mph" ? "миль/ч" : "км/ч"}</span></div>`).join("") : '<div class="empty">Событий пока нет. Здесь появятся предупреждения: перегрев, детонация, ошибки.</div>');
+  setH($("recInfo"), S.recording ? '<span class="rec"></span>идёт запись, строк: ' + S.rec.length : (S.rec.length ? "остановлена, строк: " + S.rec.length : "выключена"));
+  setT($("btnRec"), S.recording ? "Остановить запись" : "Начать запись");
 }
 function csvText() {
   const head = "time,rpm,ect_c,speed_kmh,tps_deg,inj_ms,ign_deg,iac,af1_pct,af2_pct,flags1,flags2";
@@ -771,7 +779,8 @@ function logEvent(a, d) {
 
 // ---------------------------------------------------------------- главный цикл
 let lastSec = 0, lastSave = 0, wake = null;
-function tick() {
+let lastHeavy = 0;
+function tick(force) {
   const now = Date.now();
   let regs = null, live = true;
   if (S.mode === "demo") regs = demoRegs(now);
@@ -789,7 +798,7 @@ function tick() {
   if (S.mode === "demo") { st = "demo"; txt = "ДЕМО"; }
   else if (!live) { st = S.link && S.link.wifi === false ? "bad" : "warn"; txt = S.link && S.link.wifi === false ? "НЕТ WI-FI" : "АДАПТЕР…"; }
   else if (!d.alive) { st = "warn"; txt = "ЗАЖИГАНИЕ?"; }
-  $("chip").dataset.st = st; $("chipTxt").textContent = txt;
+  if ($("chip").dataset.st !== st) $("chip").dataset.st = st; setT($("chipTxt"), txt);
 
   if (live && a.text !== S.lastAdvText) { if (a.lv >= 2) { logEvent(a, d); if (a.lv === 3) alarm(); } S.lastAdvText = a.text; }
   else if (live && a.lv === 3) alarm();
@@ -810,11 +819,11 @@ function tick() {
   }
   if (now - lastSave > 10000) { lastSave = now; try { localStorage.setItem("obd1.trip", JSON.stringify(S.trip)); } catch (e) {} }
 
-  renderDash(d, a, live);
-  if (S.page === "data") renderData(d);
-  if (S.page === "trip") renderTrip();
-  if (S.page === "log") renderLog();
-  if (S.page === "set") renderDiag();
+  const heavy = force === true || now - lastHeavy >= 1000;
+  if (heavy) lastHeavy = now;
+  if (S.page === "dash") renderDash(d, a, live);
+  else if (S.page === "data") renderData(d);
+  else if (heavy) { if (S.page === "trip") renderTrip(); else if (S.page === "log") renderLog(); else if (S.page === "set") renderDiag(); }
   if (!$("hud").hidden) renderHud(d, a);
 }
 function renderDiag() {
@@ -826,15 +835,16 @@ function renderDiag() {
     lines.push("Опросов ОК: " + l.okn + ", ошибок: " + l.errn + (l.err ? "\nПоследняя ошибка: " + l.err : ""));
     if (S.regs) lines.push("Регистры 3..14: " + S.regs.map(v => v.toString(16).toUpperCase()).join(" "));
   } else lines.push("Нет данных от моста.");
-  $("diag").textContent = lines.join("\n");
+  setT($("diag"), lines.join("\n"));
 }
 
 // ---------------------------------------------------------------- HUD
 function renderHud(d, a) {
-  $("hSpeed").textContent = f0(cvS(d.speed)); $("hUnit").textContent = cfg.spd === "mph" ? "МИЛЬ/Ч" : "КМ/Ч";
-  const b = $("hBar"); b.style.width = Math.min(100, d.rpm / GMAX * 100) + "%"; b.style.background = d.rpm >= cfg.thCut ? "#f2574c" : d.rpm >= cfg.thShift ? "#f2b134" : "#38c6d6";
-  $("hRpm").textContent = f0(d.rpm); $("hEct").textContent = d.ectRaw < 6 ? "--" : f0(cvT(d.ect));
-  const h = $("hAdv"); h.dataset.lv = a.lv; h.textContent = a.lv >= 2 ? a.text : "";
+  setT($("hSpeed"), f0(cvS(d.speed))); setT($("hUnit"), cfg.spd === "mph" ? "МИЛЬ/Ч" : "КМ/Ч");
+  const b = $("hBar"), bw = Math.round(Math.min(100, d.rpm / GMAX * 100)) + "%", bc = d.rpm >= cfg.thCut ? "#f2574c" : d.rpm >= cfg.thShift ? "#f2b134" : "#38c6d6";
+  if (b.__w !== bw) { b.__w = bw; b.style.width = bw; } if (b.__c !== bc) { b.__c = bc; b.style.background = bc; }
+  setT($("hRpm"), f0(d.rpm)); setT($("hEct"), d.ectRaw < 6 ? "--" : f0(cvT(d.ect)));
+  const h = $("hAdv"); h.dataset.lv = a.lv; setT(h, a.lv >= 2 ? a.text : "");
 }
 
 // ---------------------------------------------------------------- интерфейс
@@ -842,7 +852,7 @@ function showPage(p) {
   S.page = p;
   document.querySelectorAll("main > section").forEach(s => { s.hidden = s.id !== "pg-" + p; });
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === p ? "true" : "false"));
-  window.scrollTo(0, 0); tick();
+  window.scrollTo(0, 0); tick(true);
 }
 function setSeg(id, val, attr) { document.querySelectorAll("#" + id + " button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attr || "v"] === String(val)))); }
 function applyTheme() { if (cfg.theme === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", cfg.theme); applyAccent(); setTimeout(() => { drawChart(); }, 30); }
@@ -905,7 +915,7 @@ function init() {
   $("btnUpdCheck").addEventListener("click", () => { if (!NATIVE) return toast("Обновление работает только в приложении Android"); checkUpdate(false); });
   $("btnUpdInstall").addEventListener("click", doInstall); $("updGo").addEventListener("click", doInstall);
   const pager = $("pager"), snap = () => { const c = pager.children[S.pg]; if (c) pager.scrollTo({ left: c.offsetLeft, behavior: "auto" }); };
-  pager.addEventListener("scroll", () => { const i = Math.round(pager.scrollLeft / (pager.clientWidth + 12)); if (i !== S.pg && i >= 0 && i < 3) { S.pg = i; setSeg("segPg", i, "i"); } }, { passive: true });
+  pager.addEventListener("scroll", () => { const i = Math.round(pager.scrollLeft / (pager.clientWidth + 12)); if (i !== S.pg && i >= 0 && i < 3) { S.pg = i; setSeg("segPg", i, "i"); tick(true); } }, { passive: true });
   $("segPg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pager.scrollTo({ left: pager.children[+b.dataset.i].offsetLeft, behavior: "smooth" }); });
   window.addEventListener("resize", () => { drawChart(); snap(); });
   if (window.matchMedia) { try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyAccent); } catch (x) {} }
