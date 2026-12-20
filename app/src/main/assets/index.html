@@ -167,6 +167,11 @@ canvas.chart { display: block; width: 100%; height: 190px; margin-top: 10px; }
 .ev b { font-weight: 600; }
 .ev span { color: var(--dim); font-size: 12px; }
 .ev[data-lv="3"] b { color: var(--bad); } .ev[data-lv="2"] b { color: var(--warn); }
+.dtc { display: grid; grid-template-columns: 44px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
+.dtc b { font-variant-numeric: tabular-nums; font-size: 17px; color: var(--accent); }
+.dtc[data-hl="1"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.dtcg { margin: 12px 0 2px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+#lights .lt[data-k="bad"] { cursor: pointer; }
 .empty { color: var(--dim); text-align: center; padding: 22px 8px; font-size: 14px; }
 .rec { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); margin-right: 8px; animation: pulse2 1.2s infinite; }
 @keyframes pulse2 { 50% { opacity: .25; } }
@@ -340,6 +345,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       </div>
       <div class="sub">Одна строка в секунду: обороты, температура, скорость, дроссель, впрыск, зажигание, IAC, смесь, флаги.</div>
     </div>
+    <h2 id="dtcH">Коды ошибок Toyota (OBD-1)</h2>
+    <div class="card" id="dtcCard">
+      <div class="sub" style="margin:0 0 10px">Адаптер сообщает только факт «есть ошибка» (лампа CHECK). Номер кода читается по миганию лампы: замкни контакты <b>TE1 и E1</b> в диагностическом разъёме, включи зажигание (двигатель не запускай) и считай вспышки: первая серия вспышек — десятки, пауза, вторая серия — единицы. Частое ровное мигание — ошибок нет. В однозначной системе (с датчиком давления во впуске) код — просто число вспышек.</div>
+      <div class="field" style="margin:0 0 6px"><input type="text" id="dtcQ" placeholder="Код или слово: 22, кислород, дроссель…" autocomplete="off" inputmode="search"></div>
+      <div id="dtcList"></div>
+      <div class="sub">Коды 16, 42, 43 и 51 не хранятся в памяти ЭБУ: они видны только при включённом зажигании и стираются при его выключении. Таблица из руководства по Toyota; для конкретного двигателя набор кодов может быть короче. Стереть коды: снять предохранитель EFI (или клемму АКБ) минимум на 30 секунд.</div>
+    </div>
     <h2>События</h2>
     <div class="card" id="evList"></div>
     <div class="btns"><button class="btn danger" id="btnEvClear">Очистить журнал</button></div>
@@ -467,7 +479,7 @@ function advise(d, now, st, c) {
   if (d.rpm >= c.thCut) return { lv: 3, text: "Отсечка! Переключи передачу" };
   if (d.knock) return { lv: 2, text: "Детонация! Сбрось газ, проверь бензин" };
   if (d.ect >= c.thHot) return { lv: 2, text: "Горячо: сбрось нагрузку, проверь вентилятор" };
-  if (d.dtc) return { lv: 2, text: "Есть код ошибки (Check Engine)" };
+  if (d.dtc) return { lv: 2, text: "Есть код ошибки (Check Engine). Расшифровка: Журнал → Коды ошибок" };
   if (d.ect < c.thCold && d.rpm > 3500) return { lv: 2, text: "Мотор холодный: не крути выше 3000" };
   if (d.rpm >= c.thShift) return { lv: 1, text: "Пора переключать передачу" };
   if (st.warmSince && now - st.warmSince > 180000 && !d.o2loop) return { lv: 2, text: "Лямбда не в работе: проверь датчик O2" };
@@ -788,6 +800,35 @@ function drawChart() {
   } else $("chartInfo").textContent = "Данных за этот период пока нет.";
 }
 
+
+// ---------------------------------------------------------------- справочник кодов
+const DTC = [
+  ["Однозначные коды (счёт вспышек)", [
+    [1, "Система исправна"], [2, "Датчик абсолютного давления во впускном коллекторе или его цепь"], [3, "Неисправность генератора"],
+    [4, "Датчик температуры охлаждающей жидкости или его цепь"], [6, "Тахометр или его цепь"], [7, "Потенциометр дроссельной заслонки или его цепь"],
+    [8, "Датчик температуры воздуха или его цепь"], [9, "Датчик спидометра или его цепь"], [10, "Датчик положения коленчатого вала или его цепь"], [11, "Выключатель кондиционера или его цепь"]]],
+  ["Двузначные коды (Toyota TCCS)", [
+    [12, "Тахометр или его цепь"], [13, "Тахометр или его цепь"], [14, "Неисправность усилителя зажигания"], [16, "Датчик температуры двигателя или его цепь"],
+    [21, "Датчик кислорода или его цепь, сигнал ослабевает"], [22, "Датчик температуры охлаждающей жидкости или его цепь"], [24, "Датчик температуры воздуха или его цепь"],
+    [25, "Датчик кислорода или его цепь, бедная смесь"], [26, "Датчик кислорода или его цепь, богатая смесь"], [27, "Датчик кислорода или его цепь"], [28, "Датчик кислорода или его цепь"],
+    [31, "Датчик расхода воздуха (если установлен) или его цепь"], ["31", "Датчик абсолютного давления во впускном коллекторе (если установлен) или его цепь"],
+    [32, "Лопастной датчик расхода воздуха или его цепь"], [34, "Турбокомпрессор или его цепь"], [35, "Турбокомпрессор или его цепь"],
+    [41, "Потенциометр дроссельной заслонки или его цепь"], [42, "Датчик спидометра или его цепь"], [43, "Датчик положения коленчатого вала или его цепь"],
+    [47, "Потенциометр дроссельной заслонки или его цепь"], [51, "Выключатель кондиционера или его цепь"], [52, "Датчик детонации или его цепь"],
+    [53, "Система управления с обратной связью по детонации"], [54, "Промежуточный теплообменник наддувочного воздуха или цепь управления"], [55, "Датчик детонации или его цепь"]]]
+];
+let dtcQ = "";
+function renderDtc() {
+  const q = dtcQ.trim().toLowerCase(); let out = "", n = 0;
+  DTC.forEach(g => {
+    const rows = g[1].filter(r => !q || String(r[0]) === q || String(r[0]).startsWith(q) && /^\d+$/.test(q) || r[1].toLowerCase().indexOf(q) >= 0);
+    if (!rows.length) return; n += rows.length;
+    out += '<div class="dtcg">' + g[0] + "</div>" + rows.map(r => `<div class="dtc" data-hl="${q && String(r[0]) === q ? 1 : 0}"><b>${r[0]}</b><span>${r[1]}</span></div>`).join("");
+  });
+  setH($("dtcList"), out || '<div class="empty">Такого кода нет в таблице.</div>');
+}
+function openDtc() { showPage("log"); setTimeout(() => { try { $("dtcH").scrollIntoView({ block: "start" }); } catch (e) {} }, 60); }
+
 function renderLog() {
   setH($("evList"), S.events.length ? S.events.map(e => `<div class="ev" data-lv="${e.lv}"><time>${clock(e.ts)}</time><b>${e.text}</b><span>ОЖ ${f0(cvT(e.ect))}° · ${f0(e.rpm)} об/мин · ${f0(cvS(e.speed))} ${cfg.spd === "mph" ? "миль/ч" : "км/ч"}</span></div>`).join("") : '<div class="empty">Событий пока нет. Здесь появятся предупреждения: перегрев, детонация, ошибки.</div>');
   setH($("recInfo"), S.recording ? '<span class="rec"></span>идёт запись, строк: ' + S.rec.length : (S.rec.length ? "остановлена, строк: " + S.rec.length : "выключена"));
@@ -916,6 +957,9 @@ function init() {
   buildData(); buildLights(); buildSwatches(); buildChips(); applyTheme(); refreshSettings(); buildDials(); renderUpd();
   try { if (NATIVE && Android.version) { const v = Android.version(); if (v) $("verTxt").textContent = v; } if (NATIVE && Android.setOrientation) Android.setOrientation(cfg.orient); } catch (e) {}
   $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (b) showPage(b.dataset.p); });
+  renderDtc();
+  $("dtcQ").addEventListener("input", e => { dtcQ = e.target.value; renderDtc(); });
+  $("lights").addEventListener("click", e => { if (e.target.closest(".lt") && e.target.textContent === "CHECK") openDtc(); });
   $("btnHud").addEventListener("click", () => { $("hud").classList.toggle("mirror", !!cfg.mirror); $("hud").hidden = false; tick(); });
   $("hud").addEventListener("click", () => { $("hud").hidden = true; });
   $("segMetric").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { S.metric = b.dataset.m; setSeg("segMetric", S.metric, "m"); drawChart(); } });
