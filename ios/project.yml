@@ -1,0 +1,42 @@
+name: ScannerOBD1
+options:
+  bundleIdPrefix: ru.scanner
+  deploymentTarget:
+    iOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.${BUILD_NUMBER}"
+    CURRENT_PROJECT_VERSION: "${BUILD_NUMBER}"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  ScannerOBD1:
+    type: application
+    platform: iOS
+    sources:
+      - ScannerOBD1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.scanner.obd1
+        PRODUCT_NAME: ScannerOBD1
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: ScannerOBD1/Info.plist
+      properties:
+        CFBundleDisplayName: "Сканер OBD-1"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: "Приложению нужен доступ к локальной сети, чтобы подключиться к Wi-Fi адаптеру Toyota-OBD1."
+        ITSAppUsesNonExemptEncryption: false
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true

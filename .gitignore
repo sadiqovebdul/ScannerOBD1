@@ -3,3 +3,6 @@ build/
 local.properties
 .idea/
 *.iml
+ios/ScannerOBD1/index.html
+ios/*.xcodeproj
+ios/build/

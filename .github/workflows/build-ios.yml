@@ -1,0 +1,60 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'ui/**'
+      - 'app/src/main/assets/**'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Установить XcodeGen
+        run: brew install xcodegen
+
+      - name: Положить интерфейс в проект
+        run: cp app/src/main/assets/index.html ios/ScannerOBD1/index.html
+
+      - name: Сгенерировать проект Xcode
+        working-directory: ios
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: xcodegen generate
+
+      - name: Собрать (без подписи)
+        working-directory: ios
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          xcodebuild -project ScannerOBD1.xcodeproj -scheme ScannerOBD1 -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tail -n 80
+
+      - name: Упаковать IPA
+        run: |
+          cd ios/build/Build/Products/Release-iphoneos
+          rm -rf Payload && mkdir Payload
+          cp -R ScannerOBD1.app Payload/
+          zip -qr ScannerOBD1.ipa Payload
+          ls -la ScannerOBD1.ipa
+          cp ScannerOBD1.ipa "$GITHUB_WORKSPACE/ScannerOBD1.ipa"
+
+      - name: Опубликовать релиз ios-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Сборка ${{ github.run_number }} для iPhone. Скачай ScannerOBD1.ipa и поставь через Sideloadly или AltStore." > notes.txt
+          gh release delete ios-latest --yes --cleanup-tag || true
+          gh release create ios-latest ScannerOBD1.ipa --title "iOS сборка ${{ github.run_number }}" --notes-file notes.txt
