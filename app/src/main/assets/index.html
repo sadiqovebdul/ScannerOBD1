@@ -282,6 +282,36 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* графики, обслуживание, калибровка */
+canvas.gcv { display: block; width: 100%; margin-top: 10px; touch-action: pan-y; }
+nav.tabs button { position: relative; }
+.dot { position: absolute; top: 3px; right: calc(50% - 20px); width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--s1); }
+.dot[data-lv="2"] { background: var(--bad); }
+.mtbar { border-color: var(--warn); }
+.mtbar[data-lv="2"] { border-color: var(--bad); }
+.mtbar span { font-weight: 600; font-size: 14px; line-height: 1.25; }
+.mt { padding: 12px 0; border-top: 1px solid var(--line); }
+.mt:first-child { border-top: 0; padding-top: 0; }
+.mt .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.mt .hd b { font-weight: 600; }
+.mt .hd em { font-style: normal; font-size: 12px; color: var(--dim); text-align: right; }
+.mt[data-lv="1"] .hd em { color: var(--warn); font-weight: 600; }
+.mt[data-lv="2"] .hd em { color: var(--bad); font-weight: 600; }
+.mtb { position: relative; height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin-top: 8px; }
+.mtb i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); border-radius: 4px; }
+.mt[data-lv="1"] .mtb i { background: var(--warn); }
+.mt[data-lv="2"] .mtb i { background: var(--bad); }
+.mt[data-lv="-1"] .mtb i { background: var(--dim); }
+.mt .btn { min-height: 38px; padding: 8px 12px; font-size: 13px; }
+.mt details { margin-top: 8px; }
+.mt summary { cursor: pointer; color: var(--accent); font-size: 13px; padding: 4px 0; }
+.field input[type="date"] { width: 100%; background: var(--s2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; color: var(--fg); font: inherit; min-height: 44px; }
+.gctl { display: flex; gap: 8px; margin-top: 8px; }
+.gctl .seg { flex: 1; }
+.gctl .btn { flex: none; min-height: 40px; padding: 8px 12px; }
+.gctl .seg button { white-space: nowrap; padding: 9px 2px; font-size: 12px; }
+.rowline .num { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -303,6 +333,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   <section class="page" id="pg-dash">
     <div class="adv" id="adv" data-lv="0"><span class="lvl" id="advLvl">НОРМА</span><p id="advText">Всё в норме</p></div>
     <div class="updbar" id="updBar" hidden><span id="updTxt"></span><button class="btn primary" id="updGo">Обновить</button></div>
+    <div class="updbar mtbar" id="mtBar" hidden data-lv="1"><span id="mtTxt"></span><button class="btn" id="mtGo">Открыть</button></div>
     <div class="seg pgtabs" id="segPg" role="group" aria-label="Страница приборов">
       <button data-i="0" aria-pressed="true">Кластер</button><button data-i="1" aria-pressed="false">Датчики</button><button data-i="2" aria-pressed="false">Цифры</button>
     </div>
@@ -341,16 +372,27 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   <!-- ДАННЫЕ -->
   <section class="page" id="pg-data" hidden>
+    <div class="seg" id="segData" style="margin-bottom:12px"><button data-v="now">Параметры</button><button data-v="graph">Графики</button></div>
+    <div id="dataNow">
     <div class="params" id="params"></div>
     <h2>Флаги ЭБУ</h2>
     <div class="card"><div class="flags" id="flags"></div>
       <div class="sub" style="margin-top:12px">Коды ошибок ЭБУ в потоке данных приходят одним флагом «Check Engine». Расшифровка конкретных кодов этим адаптером не передаётся.</div>
     </div>
+    </div>
+    <div id="dataGraph" hidden>
+      <div class="card">
+        <div class="chips" id="gChips"></div>
+        <div class="gctl"><div class="seg" id="segGw"><button data-w="30">30 с</button><button data-w="60">1 мин</button><button data-w="300">5 мин</button><button data-w="900">15 мин</button></div><button class="btn" id="btnGPause">Пауза</button></div>
+        <canvas class="gcv" id="gcv" aria-label="Графики параметров"></canvas>
+        <div class="sub">Коснись графика и води пальцем: значения покажутся на выбранный момент. «Пауза» замораживает картинку, а данные продолжают записываться. Можно выбрать до шести параметров.</div>
+      </div>
+    </div>
   </section>
 
   <!-- ПОЕЗДКА -->
   <section class="page" id="pg-trip" hidden>
-    <div class="seg" id="segTrip" style="margin-bottom:12px"><button data-v="now">Поездка</button><button data-v="an">Аналитика</button></div>
+    <div class="seg" id="segTrip" style="margin-bottom:12px"><button data-v="now">Поездка</button><button data-v="an">Аналитика</button><button data-v="mt">Обслуживание</button></div>
     <div id="tripNow">
     <div class="stats" id="stats"></div>
     <div class="card">
@@ -373,6 +415,17 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <div class="card" id="anTrips"></div>
       <div class="btns"><button class="btn" id="btnAnCopy">Скопировать CSV</button><button class="btn danger" id="btnAnClear">Очистить аналитику</button></div>
       <div class="sub">Поездка считается с момента, когда мотор завёлся, и заканчивается, когда он стоит заглушенным больше двух минут. Расход оценивается по длительности впрыска и оборотам: это расчёт, а не показание расходомера. Его можно подогнать под реальный: Настройки → Расход топлива.</div>
+    </div>
+    <div id="tripMt" hidden>
+      <div class="card">
+        <div class="rowline"><span class="lab">Пробег (по адаптеру)</span><span class="num"><span id="mtOdo">0</span><small> км</small></span></div>
+        <div class="sub" id="mtHours"></div>
+        <div class="two" style="margin-top:8px"><div class="field"><label for="inOdo">Одометр авто, км</label><input type="number" id="inOdo" inputmode="numeric" placeholder="как на щитке"></div><div class="btns" style="align-self:end"><button class="btn" id="btnOdo">Задать</button></div></div>
+        <div class="sub">Пробег считается по скорости из ЭБУ и только при подключённом адаптере, поэтому может слегка отличаться от щитка. Укажи реальный одометр один раз, дальше счёт идёт сам.</div>
+      </div>
+      <h2>Напоминания</h2>
+      <div class="card" id="mtList"></div>
+      <div class="sub">Интервалы примерные: подправь их по руководству к машине. Напоминание показывается в приложении: плашкой на «Приборах» и значком на вкладке «Поездка».</div>
     </div>
   </section>
 
@@ -444,6 +497,20 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <small>Расход оценивается по длительности впрыска. Заправься до пробки, проедь бак и сравни с приложением: если оно показывает 8 л/100 км, а по заправке вышло 10, поставь поправку 125 %.</small>
     </div>
 
+    <h2>Калибровка расхода</h2>
+    <div class="card" id="calCard">
+      <div class="sub" style="margin:0 0 8px">1. Заправься до пробки и нажми «Начать замер». 2. Езди как обычно, лучше израсходовать не меньше 15-20 литров. 3. Заправься до пробки снова и впиши, сколько литров залил: поправка посчитается сама.</div>
+      <div class="sub" style="margin:0" id="calState"></div>
+      <div class="btns" style="margin-top:10px"><button class="btn" id="btnCalStart">Начать замер</button><button class="btn danger" id="btnCalReset" hidden>Сбросить замер</button></div>
+      <div class="two" style="margin-top:6px">
+        <div class="field"><label for="calL">Залито, л</label><input type="number" id="calL" inputmode="decimal" step="0.1"></div>
+        <div class="field"><label for="calKm">Одометр за это время, км (необязательно)</label><input type="number" id="calKm" inputmode="decimal"></div>
+      </div>
+      <div class="btns"><button class="btn primary" id="btnCalCalc">Рассчитать поправку</button></div>
+      <div class="sub" id="calRes"></div>
+      <div class="btns" style="margin-top:8px"><button class="btn primary" id="btnCalApply" hidden>Применить поправку</button></div>
+    </div>
+
     <h2>Приборы</h2>
     <div class="card">
       <div class="field"><span class="t">Цвет подсветки</span><div class="swatches" id="swatches"></div></div>
@@ -465,6 +532,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <div class="field switch"><div><div class="t">Зеркальный HUD</div><small>Для отражения от лобового стекла</small></div><button role="switch" id="swMirror" aria-label="Зеркальный HUD"></button></div>
     </div>
 
+    <div id="bgBox" hidden>
+    <h2>Виджет и фон</h2>
+    <div class="card">
+      <div class="field switch"><div><div class="t">Работать в фоне</div><small>Когда приложение свёрнуто, оно продолжает читать адаптер и обновляет виджет. В шторке висит уведомление, кнопка «Назад» сворачивает приложение, а не закрывает.</small></div><button role="switch" id="swBg" aria-label="Работать в фоне"></button></div>
+      <div class="sub">Виджет добавляется с рабочего стола: долгое нажатие на пустое место, затем «Виджеты» и «Сканер OBD-1».</div>
+      <div class="btns" style="margin-top:10px"><button class="btn danger" id="btnQuit">Закрыть приложение полностью</button></div>
+    </div>
+    </div>
+
     <h2>Обновление</h2>
     <div class="card">
       <div class="rowline"><span class="lab">Версия</span><span class="num" id="verTxt">--</span></div>
@@ -483,7 +559,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <nav class="tabs" id="tabs" role="tablist" aria-label="Разделы">
   <button role="tab" data-p="dash" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-6"/></svg>Приборы</button>
   <button role="tab" data-p="data" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Данные</button>
-  <button role="tab" data-p="trip" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>Поездка</button>
+  <button role="tab" data-p="trip" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>Поездка<i class="dot" id="tripDot" hidden></i></button>
   <button role="tab" data-p="log" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M6 4h12v16H6z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>Журнал</button>
   <button role="tab" data-p="set" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Настройки</button>
 </nav>
@@ -555,7 +631,7 @@ const $ = id => document.getElementById(id);
 const NATIVE = typeof window.Android !== "undefined";
 const DEF = { source: "auto", ip: "auto", port: 502, unit: 1, theme: "auto", temp: "c", spd: "kmh",
   awake: true, sound: false, vib: true, mirror: false,
-  skin: "classic", injCc: 190, fuelK: 100, thWarm: 70,
+  skin: "classic", injCc: 170, fuelK: 100, thWarm: 70, bg: true, gch: ["rpm", "ect", "speed", "tps"], gwin: 60,
   accent: "auto", gauges: ["ect", "tps", "inj", "ign", "af1", "iac"], orient: "auto", autoUpdate: true,
   thDanger: 108, thHot: 100, thCold: 60, thShift: 5500, thCut: 6300 };
 let cfg = Object.assign({}, DEF);
@@ -864,6 +940,7 @@ function nowCons() {
 }
 function renderTrip() {
   if (S.tripTab === "an") return renderAn();
+  if (S.tripTab === "mt") return renderMt(false);
   const t = S.trip, avg = t.moving > 5 ? t.vsum / t.moving : 0;
   const st = [["Время в пути", dur(t.run), ""], ["Пройдено", f1(cvD(t.km)), cfg.spd === "mph" ? "миль" : "км"], ["Макс. скорость", f0(cvS(t.vmax)), cfg.spd === "mph" ? "миль/ч" : "км/ч"],
     ["Средняя в движении", f0(cvS(avg)), cfg.spd === "mph" ? "миль/ч" : "км/ч"], ["Макс. обороты", f0(t.rmax), "об/мин"], ["Макс. ОЖ", t.tmax > -90 ? f0(cvT(t.tmax)) : "--", cfg.temp === "f" ? "°F" : "°C"],
@@ -1087,6 +1164,219 @@ function anCsv() {
 }
 if (S.an.cur && Date.now() - S.an.cur.t1 > 120000) anFinish();
 
+// ---------------------------------------------------------------- одометр, обслуживание, калибровка расхода
+const ODO_KEY = "obd1.odo", MT_KEY = "obd1.mt", CAL_KEY = "obd1.cal";
+S.odo = { km: 0, run: 0, base: 0 };
+try { const x = JSON.parse(localStorage.getItem(ODO_KEY) || "null"); if (x && typeof x.km === "number") Object.assign(S.odo, x); } catch (e) {}
+const odoNow = () => S.odo.km + S.odo.base;
+function odoSave() { try { localStorage.setItem(ODO_KEY, JSON.stringify(S.odo)); } catch (e) {} }
+S.cal = null;
+try { const x = JSON.parse(localStorage.getItem(CAL_KEY) || "null"); if (x && typeof x.t0 === "number") S.cal = x; } catch (e) {}
+function calSave() { try { if (S.cal) localStorage.setItem(CAL_KEY, JSON.stringify(S.cal)); else localStorage.removeItem(CAL_KEY); } catch (e) {} }
+// литров на 1 см³/мин производительности форсунки: так замер не зависит от того, что потом поменяли в настройках
+function calFeed(d, dt) {
+  const c = S.cal; if (!c || d.rpm < 500) return;
+  c.f += (1 / 60) * (d.inj / 1000) * (d.rpm / 120) * 4 * dt / 1000;
+  if (d.speed > 2) c.km += d.speed * dt / 3600;
+  c.run += dt;
+}
+function odoFeed(d, dt) {
+  if (d.speed > 2) S.odo.km += d.speed * dt / 3600;
+  if (d.rpm >= 500) S.odo.run += dt;
+  calFeed(d, dt);
+}
+const calLitres = () => S.cal ? S.cal.f * cfg.injCc : 0;
+function renderCal() {
+  const c = S.cal;
+  setT($("calState"), c ? "Замер идёт с " + dmy(c.t0) + " " + clock(c.t0).slice(0, 5) + ": приложение насчитало " + f1(calLitres()) + " л (при поправке 100 %), " + f1(c.km) + " км, " + durMin(c.run) + " работы мотора."
+    : "Замер не начат. Заправься до пробки и нажми «Начать замер».");
+  setT($("btnCalStart"), c ? "Начать заново" : "Начать замер");
+  $("btnCalReset").hidden = !c;
+}
+function calStart() { S.cal = { t0: Date.now(), f: 0, km: 0, run: 0 }; S.calK = null; $("btnCalApply").hidden = true; setT($("calRes"), ""); calSave(); renderCal(); }
+function calCalc() {
+  const c = S.cal, L = +$("calL").value, km = +$("calKm").value, out = $("calRes");
+  S.calK = null; $("btnCalApply").hidden = true;
+  if (!c) return setT(out, "Сначала начни замер: заправься до пробки и нажми «Начать замер».");
+  if (!(L > 0)) return setT(out, "Впиши, сколько литров залил при заправке до пробки.");
+  const app = calLitres();
+  if (app < 1) return setT(out, "Приложение насчитало меньше литра: данных пока слишком мало. Поездишь ещё и повтори.");
+  const K = L / app * 100, realKm = km > 0 ? km : c.km, real = realKm > 0.5 ? L / realKm * 100 : null;
+  let t = "Приложение насчитало " + f1(app) + " л (при 100 %), по заправке " + f1(L) + " л. Поправка: " + Math.round(K) + " %.";
+  if (real !== null) t += " Реальный расход: " + f1(real) + " л/100 км" + (km > 0 ? " (по одометру)." : " (по пробегу приложения).");
+  if (km > 0 && c.km > 1 && Math.abs(c.km - km) / km > 0.04) t += " Пробег приложения " + f1(c.km) + " км, одометр " + f1(km) + " км: пробег по датчику скорости отличается на " + f0(Math.abs(c.km - km) / km * 100) + " %, на л/100 км это тоже скажется.";
+  if (app < 10) t += " Замер короткий (меньше 10 л): точность невысокая.";
+  if (K < 60 || K > 170) t += " Поправка сильно отличается от 100 %: проверь, что заправки были до пробки и производительность форсунки введена верно.";
+  S.calK = Math.round(K); setT(out, t);
+  $("btnCalApply").hidden = !(S.calK >= 20 && S.calK <= 500);
+}
+function calApply() {
+  if (!S.calK) return;
+  cfg.fuelK = S.calK; saveCfg(); refreshSettings(); pushWidgetCfg();
+  $("calL").value = ""; $("calKm").value = "";
+  calStart(); toast("Поправка " + cfg.fuelK + " % применена, новый замер начат");
+}
+
+const MT_DEF = [
+  { id: "oil", name: "Масло двигателя и фильтр", km: 7000, mo: 6 },
+  { id: "air", name: "Воздушный фильтр", km: 15000, mo: 12 },
+  { id: "plug", name: "Свечи зажигания", km: 30000, mo: 0 },
+  { id: "fuel", name: "Топливный фильтр", km: 30000, mo: 24 },
+  { id: "belt", name: "Ремень ГРМ и ролики", km: 90000, mo: 60 },
+  { id: "cool", name: "Охлаждающая жидкость", km: 40000, mo: 24 },
+  { id: "brake", name: "Тормозная жидкость", km: 0, mo: 24 }
+];
+S.mt = {};
+try { const x = JSON.parse(localStorage.getItem(MT_KEY) || "null"); if (x && typeof x === "object") S.mt = x; } catch (e) {}
+function mtSave() { try { localStorage.setItem(MT_KEY, JSON.stringify(S.mt)); } catch (e) {} }
+function mtItem(def) { const s = S.mt[def.id] || (S.mt[def.id] = {}); if (s.km === undefined) s.km = def.km; if (s.mo === undefined) s.mo = def.mo; return s; }
+// lv: -1 не отмечено, 0 в норме, 1 скоро, 2 просрочено
+function mtState(def) {
+  const s = mtItem(def), now = Date.now(), odo = odoNow(), parts = []; let lv = 0, frac = 0;
+  if (s.km > 0 && typeof s.lastKm === "number") {
+    const left = s.lastKm + s.km - odo; frac = Math.max(frac, 1 - left / s.km);
+    parts.push(left < 0 ? "просрочено на " + f0(-left) + " км" : "осталось " + f0(left) + " км");
+    if (left < 0) lv = 2; else if (left <= Math.max(300, s.km * 0.1)) lv = Math.max(lv, 1);
+  }
+  if (s.mo > 0 && typeof s.lastTs === "number") {
+    const total = s.mo * 30.4375 * 864e5, left = s.lastTs + total - now, days = Math.round(left / 864e5); frac = Math.max(frac, 1 - left / total);
+    parts.push(left < 0 ? "просрочено на " + (-days) + " дн." : "осталось " + days + " дн.");
+    if (left < 0) lv = 2; else if (days <= 14) lv = Math.max(lv, 1);
+  }
+  if (!parts.length) return { lv: -1, text: s.km > 0 || s.mo > 0 ? "Не отмечено" : "Интервал не задан", frac: 0 };
+  return { lv, text: parts.join(" · "), frac: Math.max(0, Math.min(1, frac)) };
+}
+function mtDue() { return MT_DEF.map(d => ({ d, st: mtState(d) })).filter(x => x.st.lv >= 1).sort((a, b) => b.st.lv - a.st.lv); }
+function renderMtBar() {
+  const due = mtDue(), bar = $("mtBar"), dot = $("tripDot");
+  if (!due.length) { bar.hidden = true; dot.hidden = true; return; }
+  const top = due[0], lv = String(top.st.lv);
+  setT($("mtTxt"), "ТО: " + top.d.name + ", " + top.st.text.split(" · ")[0] + (due.length > 1 ? " (и ещё " + (due.length - 1) + ")" : ""));
+  bar.dataset.lv = lv; bar.hidden = false; dot.dataset.lv = lv; dot.hidden = false;
+  if (!S.mtToast) { S.mtToast = true; toast("Пора на обслуживание: " + top.d.name); }
+}
+function renderMt(force) {
+  setT($("mtOdo"), f0(odoNow()));
+  setT($("mtHours"), "Мотор отработал с момента установки приложения: " + f1(S.odo.run / 3600) + " ч");
+  const box = $("mtList");
+  if (!force && (box.querySelector("details[open]") || (document.activeElement && box.contains(document.activeElement)))) return;
+  const open = Array.from(box.querySelectorAll("details[open]")).map(x => x.closest(".mt").dataset.id);
+  setH(box, MT_DEF.map(def => {
+    const s = mtItem(def), st = mtState(def), ds = typeof s.lastTs === "number" ? dayKey(s.lastTs) : "";
+    return `<div class="mt" data-lv="${st.lv}" data-id="${def.id}"><div class="hd"><b>${def.name}</b><em>${st.text}</em></div><div class="mtb"><i style="width:${Math.round(st.frac * 100)}%"></i></div>
+<div class="btns" style="margin-top:8px"><button class="btn" data-mt="done" data-id="${def.id}">Сделано сегодня</button></div>
+<details${open.indexOf(def.id) >= 0 ? " open" : ""}><summary>Изменить интервалы и дату</summary><div class="two">
+<div class="field"><label>Интервал, км</label><input type="number" inputmode="numeric" data-f="km" data-id="${def.id}" value="${s.km || 0}"></div>
+<div class="field"><label>Интервал, мес.</label><input type="number" inputmode="numeric" data-f="mo" data-id="${def.id}" value="${s.mo || 0}"></div>
+<div class="field"><label>Сделано на пробеге, км</label><input type="number" inputmode="numeric" data-f="lastKm" data-id="${def.id}" value="${typeof s.lastKm === "number" ? s.lastKm : ""}"></div>
+<div class="field"><label>Дата</label><input type="date" data-f="date" data-id="${def.id}" value="${ds}"></div></div></details></div>`;
+  }).join(""));
+}
+function mtRefreshRow(id) {
+  const def = MT_DEF.find(x => x.id === id), row = $("mtList").querySelector('.mt[data-id="' + id + '"]'); if (!def || !row) return;
+  const st = mtState(def); row.dataset.lv = st.lv; row.querySelector(".hd em").textContent = st.text; row.querySelector(".mtb i").style.width = Math.round(st.frac * 100) + "%";
+}
+function setTripTab(v) {
+  S.tripTab = v; setSeg("segTrip", v);
+  $("tripNow").hidden = v !== "now"; $("tripAn").hidden = v !== "an"; $("tripMt").hidden = v !== "mt";
+  renderTrip();
+}
+function openMt() { S.tripTab = "mt"; showPage("trip"); setTripTab("mt"); }
+
+// ---------------------------------------------------------------- живые графики
+const GH = { cap: 3600, n: 0, head: 0, t: new Float64Array(3600), v: {} };
+["rpm", "ect", "speed", "tps", "inj", "ign", "map", "af1", "af2", "iac"].forEach(k => { GH.v[k] = new Float32Array(GH.cap); });
+let lastG = 0;
+function ghPut(t, vals) {
+  const i = GH.head; GH.t[i] = t;
+  for (const k in GH.v) GH.v[k][i] = vals[k];
+  GH.head = (GH.head + 1) % GH.cap; if (GH.n < GH.cap) GH.n++;
+}
+function ghPush(now, d) {
+  if (GH.n) { const last = (GH.head - 1 + GH.cap) % GH.cap; if (now - GH.t[last] > 1500) { const nan = {}; for (const k in GH.v) nan[k] = NaN; ghPut(GH.t[last] + 1, nan); } }
+  ghPut(now, { rpm: d.rpm, ect: d.ect, speed: d.speed, tps: d.tps, inj: d.inj, ign: d.ign, map: d.mapKpa, af1: d.af1, af2: d.af2, iac: d.iac });
+}
+const GCH = {
+  rpm: { n: "Обороты", u: () => "об/мин", c: v => v, lo: 0, ms: 1000, dec: 0 },
+  ect: { n: "Температура ОЖ", u: () => cfg.temp === "f" ? "°F" : "°C", c: v => cvT(v), ms: 20, dec: 0 },
+  speed: { n: "Скорость", u: () => cfg.spd === "mph" ? "миль/ч" : "км/ч", c: v => cvS(v), lo: 0, ms: 20, dec: 0 },
+  tps: { n: "Дроссель", u: () => "°", c: v => v, lo: 0, ms: 20, dec: 0 },
+  inj: { n: "Впрыск", u: () => "мс", c: v => v, lo: 0, ms: 2, dec: 1 },
+  ign: { n: "Зажигание", u: () => "° до ВМТ", c: v => v, ms: 10, dec: 0 },
+  map: { n: "MAP", u: () => "кПа", c: v => v, lo: 0, ms: 20, dec: 0 },
+  af1: { n: "Смесь B1", u: () => "%", c: v => v, ms: 10, dec: 1 },
+  af2: { n: "Смесь B2", u: () => "%", c: v => v, ms: 10, dec: 1 },
+  iac: { n: "IAC", u: () => "шагов", c: v => v, lo: 0, ms: 20, dec: 0 }
+};
+const GCOL = ["--accent", "--warn", "--ok", "--cold", "#a98bf5", "#e86fa3"];
+S.dataTab = "now"; S.gpause = 0; S.gcur = -1;
+function buildGChips() {
+  $("gChips").innerHTML = Object.keys(GCH).map(k => `<button data-k="${k}" aria-pressed="${cfg.gch.indexOf(k) >= 0}">${GCH[k].n}</button>`).join("");
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))), m = x / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+function drawGraph() {
+  const cv = $("gcv"); if (!cv || !cv.offsetWidth) return;
+  const chs = cfg.gch.filter(k => GCH[k]), PH = 96, AX = 20, W = cv.offsetWidth, H = Math.max(1, chs.length) * PH + AX, dpr = window.devicePixelRatio || 1;
+  if (cv.__h !== H) { cv.__h = H; cv.style.height = H + "px"; }
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim(), win = cfg.gwin;
+  const tEnd = S.gpause || Date.now(), tS = tEnd - win * 1000, L = 38, R = 6, pw = W - L - R;
+  const ids = [];
+  for (let j = 0; j < GH.n; j++) { const i = (GH.head - 1 - j + GH.cap) % GH.cap, t = GH.t[i]; if (t > tEnd) continue; if (t < tS) break; ids.push(i); }
+  ids.reverse();
+  const X = t => L + (t - tS) / (win * 1000) * pw;
+  let ci = -1;
+  if (S.gcur >= 0 && ids.length) { const tc = tS + (S.gcur - L) / pw * win * 1000; let a = 0, b = ids.length - 1; while (a < b) { const m = (a + b) >> 1; if (GH.t[ids[m]] < tc) a = m + 1; else b = m; }
+    if (a > 0 && Math.abs(GH.t[ids[a - 1]] - tc) < Math.abs(GH.t[ids[a]] - tc)) a--; ci = a; }
+  const font = getComputedStyle(document.body).fontFamily, step = Math.max(1, Math.floor(ids.length / (pw * 1.2)));
+  chs.forEach((k, p) => {
+    const ch = GCH[k], arr = GH.v[k], top = p * PH, pt = top + 22, pb = top + PH - 6, ph = pb - pt, color = GCOL[p % GCOL.length].charAt(0) === "#" ? GCOL[p % GCOL.length] : col(GCOL[p % GCOL.length]);
+    let vmin = Infinity, vmax = -Infinity;
+    for (let j = 0; j < ids.length; j++) { const v = arr[ids[j]]; if (v !== v) continue; const c = ch.c(v); if (c < vmin) vmin = c; if (c > vmax) vmax = c; }
+    const has = vmin <= vmax;
+    let lo = has ? vmin : 0, hi = has ? vmax : ch.ms; if (ch.lo !== undefined) lo = Math.min(lo, ch.lo);
+    if (hi - lo < ch.ms) { const mid = (hi + lo) / 2; lo = mid - ch.ms / 2; hi = mid + ch.ms / 2; if (ch.lo !== undefined && lo < ch.lo) { lo = ch.lo; hi = lo + ch.ms; } }
+    const st = niceStep((hi - lo) / 3); let y0 = Math.floor(lo / st + 1e-9) * st, y1 = Math.ceil(hi / st - 1e-9) * st; if (y1 <= y0) y1 = y0 + st;
+    const Y = v => pb - (v - y0) / (y1 - y0) * ph;
+    g.font = "10px " + font; g.textBaseline = "middle"; g.lineWidth = 1; g.strokeStyle = col("--line"); g.fillStyle = col("--dim"); g.textAlign = "right";
+    for (let v = y0, n = 0; v <= y1 + st * 1e-6 && n < 9; v += st, n++) { const y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(st < 1 ? v.toFixed(1) : String(Math.round(v)), L - 4, y); }
+    g.textBaseline = "alphabetic"; g.font = "600 12px " + font; g.textAlign = "left"; g.fillStyle = color; g.fillText(ch.n, L, top + 14);
+    const shown = ci >= 0 ? arr[ids[ci]] : (ids.length ? arr[ids[ids.length - 1]] : NaN);
+    g.textAlign = "right"; g.fillStyle = col("--fg"); g.font = "600 13px " + font;
+    g.fillText(shown === shown ? ch.c(shown).toFixed(ch.dec) + " " + ch.u() : "--", W - R, top + 14);
+    if (has) {
+      g.beginPath(); let pen = false;
+      for (let j = 0; j < ids.length; j += step) { const v = arr[ids[j]]; if (v !== v) { pen = false; continue; } const x = X(GH.t[ids[j]]), y = Y(ch.c(v)); if (pen) g.lineTo(x, y); else { g.moveTo(x, y); pen = true; } }
+      g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = "round"; g.stroke();
+    }
+  });
+  g.font = "10px " + font; g.fillStyle = col("--dim"); g.textBaseline = "alphabetic";
+  const lab = win >= 300 ? ["−" + win / 60 + " мин", "−" + win / 120 + " мин"] : ["−" + win + " с", "−" + win / 2 + " с"];
+  g.textAlign = "left"; g.fillText(lab[0], L, H - 5); g.textAlign = "center"; g.fillText(lab[1], L + pw / 2, H - 5); g.textAlign = "right"; g.fillText(S.gpause ? "пауза" : "сейчас", W - R, H - 5);
+  if (ci >= 0) {
+    const x = Math.round(X(GH.t[ids[ci]])) + .5; g.strokeStyle = col("--fg"); g.globalAlpha = .6; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 4); g.lineTo(x, H - AX); g.stroke(); g.globalAlpha = 1;
+    const ago = Math.round((tEnd - GH.t[ids[ci]]) / 1000); g.fillStyle = col("--fg"); g.textAlign = x > W / 2 ? "right" : "left"; g.fillText("−" + ago + " с", x + (x > W / 2 ? -3 : 3), H - 5);
+  }
+}
+function setDataTab(v) {
+  S.dataTab = v; setSeg("segData", v);
+  $("dataNow").hidden = v !== "now"; $("dataGraph").hidden = v !== "graph";
+  if (v === "graph") drawGraph();
+}
+
+// ---------------------------------------------------------------- виджет и фон (Android)
+function pushWidgetCfg() {
+  try {
+    if (!(NATIVE && Android.widgetCfg)) return;
+    const l = S.an.trips[0], c = l ? cons100(l.fuel, l.km) : null;
+    Android.widgetCfg(JSON.stringify({ injCc: cfg.injCc, fuelK: cfg.fuelK, thHot: cfg.thHot, thDanger: cfg.thDanger, f: cfg.temp === "f" ? 1 : 0,
+      last: l && c !== null ? f1(c) + " л/100 км · " + f1(l.km) + " км" : "" }));
+  } catch (e) {}
+}
+function pushBg() { try { if (NATIVE && Android.setBackground) Android.setBackground(!!cfg.bg); } catch (e) {} }
+let lastMt = 0, lastWg = 0;
+
 // ---------------------------------------------------------------- главный цикл
 let lastSec = 0, lastSave = 0, wake = null;
 let lastHeavy = 0;
@@ -1114,6 +1404,7 @@ function tick(force) {
   if ($("chip").dataset.st !== st) $("chip").dataset.st = st; setT($("chipTxt"), txt);
 
   if (live) snapFeed(now, d, a);
+  if (live && now - lastG >= 200) { lastG = now; ghPush(now, d); }
   if (live && a.text !== S.lastAdvText) { if (a.lv >= 2) { logEvent(a, d); if (a.lv === 3) alarm(); } S.lastAdvText = a.text; }
   else if (live && a.lv === 3) alarm();
 
@@ -1130,15 +1421,17 @@ function tick(force) {
       if (d.ect >= cfg.thHot) t.hot += dt; if (d.rpm >= cfg.thShift) t.over += dt;
       if (d.rpm >= 500) t.fuel = (t.fuel || 0) + fuelCcPerS(d) * dt / 1000;
     }
-    if (S.mode === "adapter") anFeed(now, d, dt);
+    if (S.mode === "adapter") { anFeed(now, d, dt); if (d.alive) odoFeed(d, dt); }
     if (S.recording && S.rec.length < 7200) S.rec.push([clock(now), d.rpm, f1(d.ect), d.speed, f1(d.tps), f1(d.inj), f1(d.ign), d.iac, f1(d.af1), f1(d.af2), d.f1, d.f2]);
   }
-  if (now - lastSave > 10000) { lastSave = now; anSave(); try { localStorage.setItem("obd1.trip", JSON.stringify(S.trip)); } catch (e) {} }
+  if (now - lastSave > 10000) { lastSave = now; anSave(); odoSave(); calSave(); try { localStorage.setItem("obd1.trip", JSON.stringify(S.trip)); } catch (e) {} }
 
+  if (now - lastMt >= 5000) { lastMt = now; renderMtBar(); }
+  if (now - lastWg >= 30000) { lastWg = now; pushWidgetCfg(); }
   const heavy = force === true || now - lastHeavy >= 1000;
   if (heavy) lastHeavy = now;
   if (S.page === "dash") renderDash(d, a, live);
-  else if (S.page === "data") renderData(d);
+  else if (S.page === "data") { if (S.dataTab === "graph") drawGraph(); else renderData(d); }
   else if (heavy) { if (S.page === "trip") renderTrip(); else if (S.page === "log") renderLog(); else if (S.page === "set") renderDiag(); }
   if (!$("hud").hidden) renderHud(d, a);
 }
@@ -1182,7 +1475,7 @@ function refreshSettings() {
   setSeg("segSource", cfg.source); setSeg("segTheme", cfg.theme); setSeg("skins", cfg.skin); setSeg("segTemp", cfg.temp); setSeg("segSpd", cfg.spd);
   $("inIp").value = cfg.ip === "auto" ? "" : cfg.ip; $("inPort").value = cfg.port; $("inUnit").value = cfg.unit;
   ["thDanger", "thHot", "thCold", "thShift", "thCut", "thWarm", "injCc", "fuelK"].forEach(k => { $(k).value = cfg[k]; });
-  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSeg("segOrient", cfg.orient);
+  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSwitch("swBg", cfg.bg); renderCal(); setSeg("segOrient", cfg.orient);
   $("srcHint").textContent = NATIVE ? "«Адаптер»: приложение подключается к Wi-Fi адаптера и читает данные по Modbus TCP." : "Это страница в браузере: живые данные доступны только в приложении Android, здесь работает демо.";
   document.querySelectorAll(".uTemp").forEach(e => { e.textContent = cfg.temp === "f" ? "°F" : "°C"; });
   document.querySelectorAll(".uDist").forEach(e => { e.textContent = cfg.spd === "mph" ? "миль" : "км"; });
@@ -1216,7 +1509,40 @@ function init() {
     try { await navigator.clipboard.writeText(csvText()); toast("CSV скопирован"); } catch (e) { toast("Копирование недоступно: используй «Сохранить»"); }
   });
   $("segSource").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.source = b.dataset.v; saveCfg(); refreshSettings(); startSource(); } });
-  $("segTrip").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S.tripTab = b.dataset.v; setSeg("segTrip", S.tripTab); $("tripNow").hidden = S.tripTab !== "now"; $("tripAn").hidden = S.tripTab !== "an"; renderTrip(); });
+  $("segTrip").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setTripTab(b.dataset.v); });
+  $("segData").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setDataTab(b.dataset.v); });
+  setSeg("segData", S.dataTab); setSeg("segGw", cfg.gwin, "w"); buildGChips();
+  $("segGw").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg.gwin = +b.dataset.w; saveCfg(); setSeg("segGw", cfg.gwin, "w"); drawGraph(); });
+  $("gChips").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k, on = cfg.gch.indexOf(k) >= 0;
+    if (on && cfg.gch.length <= 1) return toast("Нужен хотя бы один параметр");
+    if (!on && cfg.gch.length >= 6) return toast("Не больше шести параметров");
+    const set = new Set(cfg.gch); if (on) set.delete(k); else set.add(k);
+    cfg.gch = Object.keys(GCH).filter(x => set.has(x)); saveCfg(); buildGChips(); drawGraph();
+  });
+  $("btnGPause").addEventListener("click", () => { S.gpause = S.gpause ? 0 : Date.now(); if (!S.gpause) S.gcur = -1; setT($("btnGPause"), S.gpause ? "Продолжить" : "Пауза"); drawGraph(); });
+  const gcv = $("gcv"), gpos = e => { S.gcur = e.clientX - gcv.getBoundingClientRect().left; drawGraph(); }, gend = () => { if (!S.gpause) { S.gcur = -1; drawGraph(); } };
+  gcv.addEventListener("pointerdown", gpos); gcv.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "touch") gpos(e); });
+  gcv.addEventListener("pointerup", gend); gcv.addEventListener("pointercancel", gend);
+  $("mtGo").addEventListener("click", openMt);
+  $("btnOdo").addEventListener("click", () => { const v = +$("inOdo").value; if (!(v >= 0) || $("inOdo").value === "") return toast("Впиши показание одометра в километрах"); S.odo.base = v - S.odo.km; odoSave(); $("inOdo").value = ""; toast("Одометр задан: " + f0(v) + " км"); renderMt(true); renderMtBar(); });
+  $("mtList").addEventListener("click", e => {
+    const b = e.target.closest("button[data-mt]"); if (!b) return; const s = S.mt[b.dataset.id]; if (!s) return;
+    s.lastKm = Math.round(odoNow()); s.lastTs = Date.now(); mtSave(); renderMt(true); renderMtBar(); toast("Отмечено: " + (MT_DEF.find(x => x.id === b.dataset.id) || {}).name);
+  });
+  $("mtList").addEventListener("change", e => {
+    const i = e.target.closest("input[data-f]"); if (!i) return; const s = S.mt[i.dataset.id]; if (!s) return; const f = i.dataset.f;
+    if (f === "date") { if (i.value) s.lastTs = new Date(i.value + "T12:00:00").getTime(); else delete s.lastTs; }
+    else if (f === "lastKm") { if (i.value === "") delete s.lastKm; else s.lastKm = Math.max(0, +i.value || 0); }
+    else s[f] = Math.max(0, +i.value || 0);
+    mtSave(); mtRefreshRow(i.dataset.id); renderMtBar();
+  });
+  $("btnCalStart").addEventListener("click", calStart);
+  $("btnCalReset").addEventListener("click", () => { S.cal = null; S.calK = null; $("btnCalApply").hidden = true; setT($("calRes"), ""); calSave(); renderCal(); });
+  $("btnCalCalc").addEventListener("click", calCalc);
+  $("btnCalApply").addEventListener("click", calApply);
+  $("bgBox").hidden = !(NATIVE && Android.setBackground);
+  $("btnQuit").addEventListener("click", () => { try { if (NATIVE && Android.exit) Android.exit(); } catch (e) {} });
   setSeg("segTrip", S.tripTab);
   $("btnAnCopy").addEventListener("click", () => copyText(anCsv(), "CSV аналитики скопирован"));
   $("btnAnClear").addEventListener("click", () => {
@@ -1226,7 +1552,7 @@ function init() {
   $("snapList").addEventListener("click", e => { const b = e.target.closest("button[data-snap]"); if (!b) return; const i = +b.dataset.i, sn = S.snaps[i]; if (!sn) return;
     if (b.dataset.snap === "copy") copyText(snapCsv(sn), "Снимок скопирован (CSV)");
     else { S.snaps.splice(i, 1); try { localStorage.setItem("obd1.snaps", JSON.stringify(S.snaps)); } catch (x) {} renderSnaps(); toast("Снимок удалён"); } });
-  window.addEventListener("pagehide", () => { try { snapFinish(); anSave(); } catch (x) {} });
+  window.addEventListener("pagehide", () => { try { snapFinish(); anSave(); odoSave(); calSave(); pushWidgetCfg(); } catch (x) {} });
   $("skins").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.skin = b.dataset.v; saveCfg(); setSeg("skins", cfg.skin); applyTheme(); } });
   $("segTheme").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.theme = b.dataset.v; saveCfg(); refreshSettings(); applyTheme(); } });
   $("segTemp").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { cfg.temp = b.dataset.v; saveCfg(); refreshSettings(); buildDials(); } });
@@ -1236,9 +1562,9 @@ function init() {
     cfg.port = Math.max(1, Math.min(65535, +$("inPort").value || 502)); cfg.unit = Math.max(0, Math.min(255, +$("inUnit").value || 1));
     saveCfg(); refreshSettings(); startSource(); toast("Переподключение…");
   });
-  ["thDanger", "thHot", "thCold", "thShift", "thCut", "thWarm", "injCc", "fuelK"].forEach(k => $(k).addEventListener("change", () => { const v = +$(k).value; if (v > 0) cfg[k] = v; $(k).value = cfg[k]; saveCfg(); buildDials(); }));
+  ["thDanger", "thHot", "thCold", "thShift", "thCut", "thWarm", "injCc", "fuelK"].forEach(k => $(k).addEventListener("change", () => { const v = +$(k).value; if (v > 0) cfg[k] = v; $(k).value = cfg[k]; saveCfg(); buildDials(); pushWidgetCfg(); }));
   const sw = (id, key, fn) => $(id).addEventListener("click", () => { cfg[key] = !cfg[key]; saveCfg(); setSwitch(id, cfg[key]); if (fn) fn(); });
-  sw("swAutoUpd", "autoUpdate"); sw("swAwake", "awake", applyAwake); sw("swSound", "sound", () => { if (cfg.sound) beep(); }); sw("swVib", "vib", () => { if (cfg.vib) alarmTest(); }); sw("swMirror", "mirror");
+  sw("swAutoUpd", "autoUpdate"); sw("swBg", "bg", pushBg); sw("swAwake", "awake", applyAwake); sw("swSound", "sound", () => { if (cfg.sound) beep(); }); sw("swVib", "vib", () => { if (cfg.vib) alarmTest(); }); sw("swMirror", "mirror");
   $("swatches").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg.accent = b.dataset.v; saveCfg(); document.querySelectorAll("#swatches button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); applyAccent(); drawChart(); });
   $("gaugeChips").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k, i = cfg.gauges.indexOf(k);
@@ -1256,11 +1582,11 @@ function init() {
   const pager = $("pager"), snap = () => { const c = pager.children[S.pg]; if (c) pager.scrollTo({ left: c.offsetLeft, behavior: "auto" }); };
   pager.addEventListener("scroll", () => { const i = Math.round(pager.scrollLeft / (pager.clientWidth + 12)); if (i !== S.pg && i >= 0 && i < 3) { S.pg = i; setSeg("segPg", i, "i"); tick(true); } }, { passive: true });
   $("segPg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pager.scrollTo({ left: pager.children[+b.dataset.i].offsetLeft, behavior: "smooth" }); });
-  window.addEventListener("resize", () => { S.land = mqLand.matches; drawChart(); snap(); tick(true); });
+  window.addEventListener("resize", () => { S.land = mqLand.matches; drawChart(); if (S.dataTab === "graph") drawGraph(); snap(); tick(true); });
   if (window.matchMedia) { try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyAccent); } catch (x) {} }
   if (NATIVE && cfg.autoUpdate) setTimeout(() => checkUpdate(true), 4000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") applyAwake(); });
-  applyAwake(); startSource(); tick(); setInterval(tick, 250);
+  applyAwake(); startSource(); pushBg(); pushWidgetCfg(); renderMtBar(); tick(); setInterval(tick, 250);
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 function alarmTest() { try { if (NATIVE) Android.vibrate(200); else if (navigator.vibrate) navigator.vibrate(150); } catch (e) {} }

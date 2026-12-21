@@ -63,6 +63,9 @@ public class MainActivity extends Activity {
     private ConnectivityManager cm;
     private ConnectivityManager.NetworkCallback netCb;
     private Updater updater;
+    private final WidgetFeed wf = new WidgetFeed();
+    private volatile boolean bgOn = true;
+    private volatile long lastGoodMs = 0, lastWidgetMs = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -89,12 +92,61 @@ public class MainActivity extends Activity {
             }
         });
         updater.register();
+        loadWidgetCfg();
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
 
         bindWifi();
         askLocalNetwork();
+    }
+
+    private void loadWidgetCfg() {
+        try {
+            SharedPreferences p = getSharedPreferences("widget", MODE_PRIVATE);
+            bgOn = p.getBoolean("bgOn", true);
+            String j = p.getString("cfg", "");
+            if (!j.isEmpty()) applyWidgetCfg(new JSONObject(j));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void applyWidgetCfg(JSONObject o) {
+        wf.injCc = o.optDouble("injCc", wf.injCc);
+        wf.fuelK = o.optDouble("fuelK", wf.fuelK);
+        wf.thHot = o.optDouble("thHot", wf.thHot);
+        wf.thDanger = o.optDouble("thDanger", wf.thDanger);
+        wf.fahr = o.optInt("f", 0) == 1;
+        wf.last = o.optString("last", "");
+    }
+
+    /** Уведомления нужны только чтобы показать, что приложение работает в фоне; спрашиваем один раз. */
+    private void askNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        try {
+            SharedPreferences p = getSharedPreferences("widget", MODE_PRIVATE);
+            String perm = "android.permission.POST_NOTIFICATIONS";
+            if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED && !p.getBoolean("notifAsked", false)) {
+                p.edit().putBoolean("notifAsked", true).apply();
+                requestPermissions(new String[]{perm}, 8);
+            }
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    /** Данные для виджета и уведомления: считаются здесь, даже когда страница свёрнута. */
+    private void widgetPush(boolean ok, boolean everOk, int[] regs) {
+        long now = System.currentTimeMillis();
+        if (ok) {
+            wf.feed(regs);
+            lastGoodMs = now;
+        }
+        if (now - lastWidgetMs < 1500) return;
+        lastWidgetMs = now;
+        int state = ok ? 1 : (everOk ? 2 : 0);
+        Context c = getApplicationContext();
+        ObdWidget.publish(c, wf.ectText(), wf.rpmText(), wf.speedText(), wf.consText(), wf.level(), state, lastGoodMs, wf.last);
+        if (ok) ObdService.update(c, wf.summary());
     }
 
     /** Android 16+ может требовать разрешение на доступ к устройствам локальной сети (адаптер в их числе). */
@@ -358,6 +410,7 @@ public class MainActivity extends Activity {
     }
 
     private void push(boolean ok, ModbusClient mc, String ip, int[] regs, boolean everOk, boolean search) {
+        widgetPush(ok, everOk, regs);
         if (!visible) return;
         try {
             JSONObject o = new JSONObject();
@@ -393,6 +446,35 @@ public class MainActivity extends Activity {
 
     /** Методы, доступные странице как window.Android.* */
     private class Bridge {
+        /** Настройки для виджета (производительность форсунок, поправка, пороги, последняя поездка). */
+        @JavascriptInterface
+        public void widgetCfg(String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                applyWidgetCfg(o);
+                getSharedPreferences("widget", MODE_PRIVATE).edit().putString("cfg", json).apply();
+            } catch (Exception ignored) {
+            }
+        }
+
+        /** Фоновая работа: служба переднего плана держит приложение живым, пока оно свёрнуто. */
+        @JavascriptInterface
+        public void setBackground(final boolean on) {
+            bgOn = on;
+            getSharedPreferences("widget", MODE_PRIVATE).edit().putBoolean("bgOn", on).apply();
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (on) {
+                        askNotifications();
+                        ObdService.start(MainActivity.this);
+                    } else {
+                        ObdService.stop(MainActivity.this);
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void setMode(int m) {
             wantMode = m == 1 ? 1 : 0;
@@ -477,6 +559,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    ObdService.stop(MainActivity.this);
                     finish();
                 }
             });
@@ -550,7 +633,9 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("(window.onBack?window.onBack():false)", new android.webkit.ValueCallback<String>() {
             @Override
             public void onReceiveValue(String value) {
-                if (!"true".equals(value)) finish();
+                if ("true".equals(value)) return;
+                if (bgOn && ObdService.isRunning()) moveTaskToBack(true);
+                else finish();
             }
         });
     }
@@ -558,6 +643,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         generation++;
+        ObdService.stop(this);
         if (updater != null) updater.unregister();
         try {
             if (cm != null && netCb != null) cm.unregisterNetworkCallback(netCb);
