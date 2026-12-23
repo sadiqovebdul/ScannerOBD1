@@ -286,6 +286,19 @@ public class ModbusClient {
         return ok;
     }
 
+    /**
+     * Справочные регистры по проекту Virtuino v1.1: 0..2 (в т.ч. 1 = ECU ID) и 16..27 (серийный номер, версия прошивки,
+     * ОЖ и напряжение датчика кислорода в виде чисел с плавающей точкой). Не критично: при ошибке просто false.
+     */
+    public synchronized boolean readInfo(int[] regs) {
+        if (!connected() || fc == 0) return false;
+        int[] exc = new int[1];
+        boolean any = request(fc, 0, 3, regs, 0, exc) == OK;
+        if (!connected()) return any;
+        if (request(fc, 16, 12, regs, 16, exc) == OK) any = true;
+        return any;
+    }
+
     private boolean pollOnce(int[] regs) {
         if (!ensureConnected()) return false;
         if (fc == 0) return discover(regs);

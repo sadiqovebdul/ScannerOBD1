@@ -68,6 +68,9 @@ public class MainActivity extends Activity {
     private AlertEngine alerts;
     private volatile boolean bgOn = true;
     private volatile long lastGoodMs = 0, lastWidgetMs = 0;
+    private volatile boolean infoOk = false;
+    private volatile long infoMs = 0;
+    private volatile int infoTries = 0, infoSkip = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -363,11 +366,17 @@ public class MainActivity extends Activity {
                     target = found;
                 }
                 mc.setTarget(target, port, unit);
+                infoOk = false; infoTries = 0; infoSkip = 0;
                 appliedMode = -1;
                 fails = 0;
             }
             boolean ok = mc.poll(regs);
             if (gen != generation) break;
+            if (ok && (!infoOk && infoTries < 3 && ++infoSkip >= 5 || infoOk && System.currentTimeMillis() - infoMs > 10000)) {
+                infoSkip = 0;
+                infoTries++;
+                if (mc.readInfo(regs)) { infoOk = true; infoMs = System.currentTimeMillis(); }
+            }
             if (mc.connected() || ok) {
                 int wm = wantMode;
                 if (appliedMode != wm) {
@@ -439,6 +448,12 @@ public class MainActivity extends Activity {
             JSONArray r = new JSONArray();
             for (int a = ModbusClient.REG_FIRST; a < ModbusClient.REG_FIRST + ModbusClient.REG_COUNT; a++) r.put(regs[a]);
             o.put("r", r);
+            if (infoOk) {
+                JSONArray x = new JSONArray();
+                for (int a = 0; a < 3; a++) x.put(regs[a]);
+                for (int a = 16; a < 28; a++) x.put(regs[a]);
+                o.put("ix", x);
+            }
             final String js = "window.onBridgeData&&window.onBridgeData(" + o + ")";
             runOnUiThread(new Runnable() {
                 @Override

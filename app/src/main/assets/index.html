@@ -691,6 +691,7 @@ function demoRegs(ms) {
 window.onBridgeData = function (o) {
   S.link = o;
   if (o && o.ok && Array.isArray(o.r) && o.r.length >= 12) { S.regs = o.r; S.lastOk = Date.now(); }
+  if (o && Array.isArray(o.ix) && o.ix.length === 15) S.ix = o.ix;
 };
 function startSource() {
   S.mode = (cfg.source === "demo" || !NATIVE) ? "demo" : "adapter";
@@ -1500,6 +1501,16 @@ function renderDiag() {
     lines.push("TCP: " + (l.tcp ? "да" : "нет") + ", код функции: " + (l.fc ? ("0" + l.fc) : "определяется") + ", чтение блоком: " + (l.blk ? "да" : "нет"));
     lines.push("Опросов ОК: " + l.okn + ", ошибок: " + l.errn + (l.err ? "\nПоследняя ошибка: " + l.err : ""));
     if (S.regs) lines.push("Регистры 3..14: " + S.regs.map(v => v.toString(16).toUpperCase()).join(" "));
+    if (S.ix) {
+      const hx = v => v.toString(16).toUpperCase().padStart(4, "0");
+      lines.push("Справочные 0..2: " + S.ix.slice(0, 3).map(hx).join(" "));
+      lines.push("Справочные 16..27: " + S.ix.slice(3).map(hx).join(" "));
+      lines.push("ECU ID (рег. 1): " + S.ix[1]);
+      const fl = (a, b) => { const bf = new DataView(new ArrayBuffer(4)); bf.setUint16(0, a); bf.setUint16(2, b); return bf.getFloat32(0); };
+      const g = i => S.ix[i - 16 + 3];
+      const t1 = fl(g(21), g(22)), t2 = fl(g(22), g(21));
+      lines.push("ОЖ от адаптера (рег. 21–22): " + (isFinite(t1) ? t1.toFixed(1) : "?") + " / " + (isFinite(t2) ? t2.toFixed(1) : "?") + " °C, у нас: " + (S.d ? S.d.ect.toFixed(1) : "--") + " °C");
+    }
     if (l.log && l.log.length) lines.push("\nЖурнал:\n" + l.log.join("\n"));
   } else lines.push("Нет данных от моста.");
   setT($("diag"), lines.join("\n"));
