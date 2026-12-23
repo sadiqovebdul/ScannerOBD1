@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
     private ConnectivityManager.NetworkCallback netCb;
     private Updater updater;
     private final WidgetFeed wf = new WidgetFeed();
+    private Voice voice;
+    private AlertEngine alerts;
     private volatile boolean bgOn = true;
     private volatile long lastGoodMs = 0, lastWidgetMs = 0;
 
@@ -92,6 +94,8 @@ public class MainActivity extends Activity {
             }
         });
         updater.register();
+        voice = new Voice(this);
+        alerts = new AlertEngine(voice);
         loadWidgetCfg();
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
@@ -118,6 +122,7 @@ public class MainActivity extends Activity {
         wf.thDanger = o.optDouble("thDanger", wf.thDanger);
         wf.fahr = o.optInt("f", 0) == 1;
         wf.last = o.optString("last", "");
+        if (alerts != null) alerts.configure(o);
     }
 
     /** Уведомления нужны только чтобы показать, что приложение работает в фоне; спрашиваем один раз. */
@@ -137,6 +142,7 @@ public class MainActivity extends Activity {
     /** Данные для виджета и уведомления: считаются здесь, даже когда страница свёрнута. */
     private void widgetPush(boolean ok, boolean everOk, int[] regs) {
         long now = System.currentTimeMillis();
+        if (alerts != null) alerts.feed(now, ok, regs);
         if (ok) {
             wf.feed(regs);
             lastGoodMs = now;
@@ -457,6 +463,14 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** Проверка голоса: говорит тестовую фразу, возвращает true, если синтезатор готов. */
+        @JavascriptInterface
+        public boolean voiceTest() {
+            if (voice == null || !voice.isReady()) return false;
+            voice.say("Голосовые предупреждения включены", true);
+            return true;
+        }
+
         /** Фоновая работа: служба переднего плана держит приложение живым, пока оно свёрнуто. */
         @JavascriptInterface
         public void setBackground(final boolean on) {
@@ -644,6 +658,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         generation++;
         ObdService.stop(this);
+        if (voice != null) voice.shutdown();
         if (updater != null) updater.unregister();
         try {
             if (cm != null && netCb != null) cm.unregisterNetworkCallback(netCb);
