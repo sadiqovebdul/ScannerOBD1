@@ -690,7 +690,14 @@ function demoRegs(ms) {
 // ---------------------------------------------------------------- источник данных
 window.onBridgeData = function (o) {
   S.link = o;
-  if (o && o.ok && Array.isArray(o.r) && o.r.length >= 12) { S.regs = o.r; S.lastOk = Date.now(); }
+  if (o && o.ok && Array.isArray(o.r) && o.r.length >= 12) {
+    // Одиночные сбои в потоке ЭБУ (скачок температуры ОЖ на один кадр) убираем медианой из трёх последних значений.
+    S.regsRaw = o.r;
+    const eb = S.ectBuf || (S.ectBuf = []); eb.push(o.r[5] | 0); if (eb.length > 3) eb.shift();
+    const f = o.r.slice();
+    if (eb.length === 3) f[5] = eb.slice().sort((a, b) => a - b)[1];
+    S.regs = f; S.lastOk = Date.now();
+  }
   if (o && Array.isArray(o.ix) && o.ix.length === 15) S.ix = o.ix;
 };
 function startSource() {
@@ -1412,35 +1419,43 @@ let lastMt = 0, lastWg = 0;
 // На Android говорит нативный код (работает и в фоне), здесь версия для iPhone и браузера.
 const VC = [["temp", "Температура"], ["knock", "Детонация"], ["dtc", "Ошибка Check"], ["warm", "Прогрев завершён"], ["cut", "Высокие обороты"], ["link", "Потеря связи"]];
 const NATIVE_VOICE = !!(NATIVE && Android.voiceTest);
-const V = { init: false, seen: false, tRun: 0, dtc: false, knock: false, hot: false, warm: false, lostSaid: false, tOk: 0, tDanger: 0, tKnock: 0, tDtc: 0, tCut: 0 };
+const V = { log: [], coldSince: 0, hotSince: 0, dangerSince: 0, kSince: 0, dSince: 0, init: false, seen: false, tRun: 0, dtc: false, knock: false, hot: false, warm: false, lostSaid: false, tOk: 0, tDanger: 0, tKnock: 0, tDtc: 0, tCut: 0 };
 function vSay(text, urgent) {
   try { if (!("speechSynthesis" in window)) return false; if (urgent) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "ru-RU"; speechSynthesis.speak(u); return true; } catch (e) { return false; }
 }
 function voiceFeed(now, d, live) {
   if (NATIVE_VOICE || !cfg.voice || S.mode !== "adapter") return;
   const on = k => cfg.vc && cfg.vc[k];
+  const say = (t, urgent) => { V.log.push(new Date(now).toLocaleTimeString("ru-RU") + " " + t + " (ОЖ " + Math.round(d.ect) + "°, " + d.rpm + " об/мин)"); if (V.log.length > 30) V.log.shift(); vSay(t, urgent); };
   if (!live) {
-    if (V.seen && !V.lostSaid && now - V.tOk > 4000 && V.tRun && now - V.tRun < 30000) { V.lostSaid = true; V.init = false; if (on("link")) vSay("Связь с адаптером потеряна", true); }
+    if (V.seen && !V.lostSaid && now - V.tOk > 4000 && V.tRun && now - V.tRun < 30000) { V.lostSaid = true; V.init = false; if (on("link")) say("Связь с адаптером потеряна", true); }
     return;
   }
   V.tOk = now; V.seen = true; V.lostSaid = false;
   if (!d.alive) { V.init = false; return; }
   if (d.rpm >= 300) V.tRun = now;
-  if (!V.init) { V.init = true; V.dtc = !!d.dtc; V.knock = !!d.knock; V.warm = d.ect < cfg.thWarm - 5; V.hot = d.ect >= cfg.thHot; return; }
+  if (!V.init) {
+    V.init = true; V.dtc = !!d.dtc; V.knock = !!d.knock; V.warm = false; V.hot = d.ect >= cfg.thHot;
+    V.coldSince = d.ect < cfg.thWarm - 5 ? now : 0; V.hotSince = V.dangerSince = V.kSince = V.dSince = 0; return;
+  }
   if (on("temp")) {
-    if (d.ect >= cfg.thDanger) { V.hot = true; if (!V.tDanger || now - V.tDanger >= 20000) { V.tDanger = now; vSay("Перегрев двигателя. Остановитесь", true); } }
-    else {
+    if (d.ect >= cfg.thDanger) {
+      if (!V.dangerSince) V.dangerSince = now;
+      if (now - V.dangerSince >= 2000) { V.hot = true; if (!V.tDanger || now - V.tDanger >= 20000) { V.tDanger = now; say("Перегрев двигателя. Остановитесь", true); } }
+    } else {
+      V.dangerSince = 0;
       if (d.ect < cfg.thDanger - 3) V.tDanger = 0;
-      if (d.ect >= cfg.thHot) { if (!V.hot) { V.hot = true; vSay("Высокая температура двигателя"); } } else if (d.ect < cfg.thHot - 3) V.hot = false;
+      if (d.ect >= cfg.thHot) { if (!V.hotSince) V.hotSince = now; if (!V.hot && now - V.hotSince >= 2000) { V.hot = true; say("Высокая температура двигателя"); } }
+      else { V.hotSince = 0; if (d.ect < cfg.thHot - 3) V.hot = false; }
     }
   }
-  if (on("knock") && d.knock && !V.knock && now - V.tKnock >= 30000) { V.tKnock = now; vSay("Детонация"); }
-  V.knock = !!d.knock;
-  if (on("dtc") && d.dtc && !V.dtc && now - V.tDtc >= 60000) { V.tDtc = now; vSay("Загорелась лампа Check Engine. ЭБУ записал ошибку", true); }
-  V.dtc = !!d.dtc;
-  if (on("warm") && V.warm && d.ect >= cfg.thWarm) vSay("Двигатель прогрет");
-  if (d.ect >= cfg.thWarm) V.warm = false; else if (d.ect < cfg.thWarm - 5) V.warm = true;
-  if (on("cut") && d.rpm >= cfg.thCut && now - V.tCut >= 8000) { V.tCut = now; vSay("Высокие обороты"); }
+  if (d.knock) { if (!V.kSince) V.kSince = now; } else { V.kSince = 0; V.knock = false; }
+  if (d.knock && !V.knock && now - V.kSince >= 700) { V.knock = true; if (on("knock") && now - V.tKnock >= 30000) { V.tKnock = now; say("Детонация"); } }
+  if (d.dtc) { if (!V.dSince) V.dSince = now; } else { V.dSince = 0; V.dtc = false; }
+  if (d.dtc && !V.dtc && now - V.dSince >= 700) { V.dtc = true; if (on("dtc") && now - V.tDtc >= 60000) { V.tDtc = now; say("Загорелась лампа Check Engine. ЭБУ записал ошибку", true); } }
+  if (d.ect < cfg.thWarm - 5) { if (!V.coldSince) V.coldSince = now; if (now - V.coldSince >= 10000) V.warm = true; } else V.coldSince = 0;
+  if (d.ect >= cfg.thWarm) { if (on("warm") && V.warm) say("Двигатель прогрет"); V.warm = false; }
+  if (on("cut") && d.rpm >= cfg.thCut && now - V.tCut >= 8000) { V.tCut = now; say("Высокие обороты"); }
 }
 function voiceTest() {
   try { if (NATIVE_VOICE) { if (!Android.voiceTest()) toast("Голос не готов: нужен синтезатор речи с русским языком"); return; } } catch (e) {}
@@ -1517,7 +1532,11 @@ function renderDiag() {
     lines.push("Адаптер: " + (l.ip ? l.ip + ":" + (cfg.port | 0) : l.search ? "поиск…" : "не найден"));
     lines.push("TCP: " + (l.tcp ? "да" : "нет") + ", код функции: " + (l.fc ? ("0" + l.fc) : "определяется") + ", чтение блоком: " + (l.blk ? "да" : "нет"));
     lines.push("Опросов ОК: " + l.okn + ", ошибок: " + l.errn + (l.err ? "\nПоследняя ошибка: " + l.err : ""));
-    if (S.regs) lines.push("Регистры 3..14: " + S.regs.map(v => v.toString(16).toUpperCase()).join(" "));
+    if (S.regsRaw || S.regs) lines.push("Регистры 3..14: " + (S.regsRaw || S.regs).map(v => v.toString(16).toUpperCase()).join(" "));
+    try {
+      const vl = NATIVE_VOICE ? String(Android.voiceLog ? Android.voiceLog() : "") : V.log.join("\n");
+      if (vl.trim()) lines.push("Голос, последние фразы:\n" + vl.trim());
+    } catch (e) {}
     if (S.ix) {
       const hx = v => v.toString(16).toUpperCase().padStart(4, "0");
       lines.push("Справочные 0..2: " + S.ix.slice(0, 3).map(hx).join(" "));

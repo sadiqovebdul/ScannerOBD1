@@ -479,6 +479,12 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** Журнал последних голосовых предупреждений (для диагностики ложных срабатываний). */
+        @JavascriptInterface
+        public String voiceLog() {
+            return alerts == null ? "" : alerts.logText();
+        }
+
         /** Проверка голоса: говорит тестовую фразу, возвращает true, если синтезатор готов. */
         @JavascriptInterface
         public boolean voiceTest() {

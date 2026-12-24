@@ -13,6 +13,8 @@ public final class WidgetFeed {
     public volatile boolean fahr = false;
     public volatile String last = "";
 
+    private final int[] ectBuf = new int[3];
+    private int ectN;
     private boolean alive, init;
     private int rpm, speed, ectRaw;
     private double ect, emaCc, emaSpd;
@@ -24,7 +26,7 @@ public final class WidgetFeed {
         alive = al;
         double inj = r[3] * 0.125;
         rpm = r[6] * 25;
-        ectRaw = r[8];
+        ectRaw = medianEct(r[8]);
         ect = ectFromRaw(ectRaw);
         speed = r[10];
         double cc = rpm >= 500 ? (injCc / 60.0) * (inj / 1000.0) * (rpm / 120.0) * 4 * (fuelK / 100.0) : 0;
@@ -36,6 +38,14 @@ public final class WidgetFeed {
             emaCc += 0.15 * (cc - emaCc);
             emaSpd += 0.15 * (speed - emaSpd);
         }
+    }
+
+    private int medianEct(int v) {
+        if (ectN < 3) ectBuf[ectN++] = v;
+        else { ectBuf[0] = ectBuf[1]; ectBuf[1] = ectBuf[2]; ectBuf[2] = v; }
+        if (ectN < 3) return v;
+        int a = ectBuf[0], b = ectBuf[1], c = ectBuf[2];
+        return Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
     }
 
     public static double ectFromRaw(int v) {
