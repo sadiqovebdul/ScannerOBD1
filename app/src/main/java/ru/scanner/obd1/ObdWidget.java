@@ -42,12 +42,25 @@ public class ObdWidget extends AppWidgetProvider {
         }
     }
 
+    /** Приложение остановило опрос: виджет больше не должен выглядеть живым. */
+    public static void markStale(Context ctx) {
+        try {
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (p.getInt("state", 0) != 1) return;
+            p.edit().putInt("state", 2).apply();
+            AppWidgetManager m = AppWidgetManager.getInstance(ctx);
+            draw(ctx, m, m.getAppWidgetIds(new ComponentName(ctx, ObdWidget.class)));
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     private static void draw(Context ctx, AppWidgetManager m, int[] ids) {
         if (ids == null || ids.length == 0) return;
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int state = p.getInt("state", 0), lv = p.getInt("lv", 0);
         long ts = p.getLong("ts", 0);
         String last = p.getString("last", "");
+        if (state == 1 && ts > 0 && System.currentTimeMillis() - ts > 20000) state = 2;   // приложение закрыто: данные устарели
         boolean live = state == 1;
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_obd);
         v.setTextViewText(R.id.w_ect, live ? p.getString("ect", "--") : "--");

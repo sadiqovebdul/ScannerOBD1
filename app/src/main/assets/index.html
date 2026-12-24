@@ -1241,6 +1241,22 @@ const MT_DEF = [
 ];
 S.mt = {};
 try { const x = JSON.parse(localStorage.getItem(MT_KEY) || "null"); if (x && typeof x === "object") S.mt = x; } catch (e) {}
+// Защита от повреждённых или старых сохранённых данных: лучше потерять запись, чем получить пустой экран.
+(function sanitizeState() {
+  const fin = v => typeof v === "number" && isFinite(v);
+  for (const k of ["port", "unit", "injCc", "fuelK", "thWarm", "thDanger", "thHot", "thCold", "thShift", "thCut", "gwin"]) if (!fin(cfg[k]) || (k !== "unit" && cfg[k] <= 0)) cfg[k] = DEF[k];
+  cfg.vc = Object.assign({}, DEF.vc, cfg.vc && typeof cfg.vc === "object" && !Array.isArray(cfg.vc) ? cfg.vc : {});
+  for (const k of ["gch", "gauges"]) cfg[k] = Array.isArray(cfg[k]) ? cfg[k].filter(x => typeof x === "string") : DEF[k].slice();
+  if (!S.mt || typeof S.mt !== "object" || Array.isArray(S.mt)) S.mt = {};
+  for (const k of Object.keys(S.mt)) { const it = S.mt[k]; if (!it || typeof it !== "object") delete S.mt[k]; else for (const f of ["km", "mo"]) if (it[f] !== undefined && !fin(it[f])) delete it[f]; }
+  for (const k of ["km", "run", "base"]) if (!fin(S.odo[k]) || Math.abs(S.odo[k]) > 1e8) S.odo[k] = 0;
+  if (S.cal && !(fin(S.cal.f) && fin(S.cal.km) && fin(S.cal.run) && fin(S.cal.t0) && S.cal.f < 1e6 && S.cal.km < 1e7)) S.cal = null;
+  S.events = S.events.filter(e => e && typeof e === "object" && typeof e.text === "string");
+  S.snaps = S.snaps.filter(x => x && typeof x === "object" && Array.isArray(x.pre) && Array.isArray(x.post));
+  if (!Array.isArray(S.an.trips)) S.an.trips = [];
+  S.an.trips = S.an.trips.filter(x => x && typeof x === "object" && fin(x.km) && fin(x.fuel));
+  if (!S.an.days || typeof S.an.days !== "object") S.an.days = {};
+})();
 function mtSave() { try { localStorage.setItem(MT_KEY, JSON.stringify(S.mt)); } catch (e) {} }
 function mtItem(def) { const s = S.mt[def.id] || (S.mt[def.id] = {}); if (s.km === undefined) s.km = def.km; if (s.mo === undefined) s.mo = def.mo; return s; }
 // lv: -1 не отмечено, 0 в норме, 1 скоро, 2 просрочено
@@ -1396,7 +1412,7 @@ let lastMt = 0, lastWg = 0;
 // На Android говорит нативный код (работает и в фоне), здесь версия для iPhone и браузера.
 const VC = [["temp", "Температура"], ["knock", "Детонация"], ["dtc", "Ошибка Check"], ["warm", "Прогрев завершён"], ["cut", "Высокие обороты"], ["link", "Потеря связи"]];
 const NATIVE_VOICE = !!(NATIVE && Android.voiceTest);
-const V = { init: false, seen: false, dtc: false, knock: false, hot: false, warm: false, lostSaid: false, tOk: 0, tDanger: 0, tKnock: 0, tDtc: 0, tCut: 0 };
+const V = { init: false, seen: false, tRun: 0, dtc: false, knock: false, hot: false, warm: false, lostSaid: false, tOk: 0, tDanger: 0, tKnock: 0, tDtc: 0, tCut: 0 };
 function vSay(text, urgent) {
   try { if (!("speechSynthesis" in window)) return false; if (urgent) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "ru-RU"; speechSynthesis.speak(u); return true; } catch (e) { return false; }
 }
@@ -1404,11 +1420,12 @@ function voiceFeed(now, d, live) {
   if (NATIVE_VOICE || !cfg.voice || S.mode !== "adapter") return;
   const on = k => cfg.vc && cfg.vc[k];
   if (!live) {
-    if (V.seen && !V.lostSaid && now - V.tOk > 4000) { V.lostSaid = true; V.init = false; if (on("link")) vSay("Связь с адаптером потеряна", true); }
+    if (V.seen && !V.lostSaid && now - V.tOk > 4000 && V.tRun && now - V.tRun < 30000) { V.lostSaid = true; V.init = false; if (on("link")) vSay("Связь с адаптером потеряна", true); }
     return;
   }
   V.tOk = now; V.seen = true; V.lostSaid = false;
   if (!d.alive) { V.init = false; return; }
+  if (d.rpm >= 300) V.tRun = now;
   if (!V.init) { V.init = true; V.dtc = !!d.dtc; V.knock = !!d.knock; V.warm = d.ect < cfg.thWarm - 5; V.hot = d.ect >= cfg.thHot; return; }
   if (on("temp")) {
     if (d.ect >= cfg.thDanger) { V.hot = true; if (!V.tDanger || now - V.tDanger >= 20000) { V.tDanger = now; vSay("Перегрев двигателя. Остановитесь", true); } }

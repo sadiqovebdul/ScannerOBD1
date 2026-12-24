@@ -17,6 +17,7 @@ public final class Voice implements AlertEngine.Speaker {
     private TextToSpeech tts;
     private volatile boolean ready;
     private String pending;
+    private long pendingAt;
     private int seq;
     private AudioFocusRequest focus;
 
@@ -41,7 +42,7 @@ public final class Voice implements AlertEngine.Speaker {
                     ready = true;
                     String p = pending;
                     pending = null;
-                    if (p != null) say(p, false);
+                    if (p != null && System.currentTimeMillis() - pendingAt < 10000) say(p, false);
                 } catch (RuntimeException ignored) {
                 }
             }
@@ -56,6 +57,7 @@ public final class Voice implements AlertEngine.Speaker {
     public void say(String text, boolean urgent) {
         if (!ready) {
             pending = text;
+            pendingAt = System.currentTimeMillis();
             return;
         }
         try {

@@ -16,7 +16,7 @@ public final class AlertEngine {
 
     private final Speaker sp;
     private boolean init, hot, warm, knock, dtc, lostSaid;
-    private long tOk, tDanger, tKnock, tDtc, tCut;
+    private long tOk, tDanger, tKnock, tDtc, tCut, tRun;
     private boolean seen;
 
     public AlertEngine(Speaker sp) {
@@ -41,7 +41,7 @@ public final class AlertEngine {
     public synchronized void feed(long now, boolean ok, int[] regs) {
         if (!on) return;
         if (!ok) {
-            if (seen && !lostSaid && now - tOk > 6000) {
+            if (seen && !lostSaid && now - tOk > 6000 && tRun != 0 && now - tRun < 30000) {   // только если двигатель только что работал
                 lostSaid = true;
                 init = false;
                 if (evLink) sp.say("Связь с адаптером потеряна", true);
@@ -59,6 +59,7 @@ public final class AlertEngine {
         }
         double ect = WidgetFeed.ectFromRaw(regs[8]);
         int rpm = regs[6] * 25;
+        if (rpm >= 300) tRun = now;
         boolean k = (regs[13] & 0x10) != 0;
         boolean d = (regs[14] & 0x80) != 0;
         if (!init) {

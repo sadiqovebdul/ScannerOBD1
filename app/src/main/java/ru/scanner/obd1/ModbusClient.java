@@ -249,7 +249,7 @@ public class ModbusClient {
             int st = request(f, REG_FIRST, REG_COUNT, tmp, REG_FIRST, exc);
             if (st == OK) {
                 fc = f; block = true; failStreak = 0;
-                System.arraycopy(tmp, 0, regs, 0, REGS_SIZE);
+                System.arraycopy(tmp, REG_FIRST, regs, REG_FIRST, REG_COUNT);
                 return true;
             }
             if (st != EXC) { fcPref = !fcPref; return fail(st, exc[0]); }
@@ -260,7 +260,7 @@ public class ModbusClient {
                 fc = f; block = false;
                 if (readSingles(tmp)) {
                     failStreak = 0;
-                    System.arraycopy(tmp, 0, regs, 0, REGS_SIZE);
+                    System.arraycopy(tmp, REG_FIRST, regs, REG_FIRST, REG_COUNT);
                     return true;
                 }
                 return false;

@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     private Voice voice;
     private AlertEngine alerts;
     private volatile boolean bgOn = true;
+    private boolean pausedPoll = false;
     private volatile long lastGoodMs = 0, lastWidgetMs = 0;
     private volatile boolean infoOk = false;
     private volatile long infoMs = 0;
@@ -644,12 +645,22 @@ public class MainActivity extends Activity {
         super.onResume();
         visible = true;
         if (web != null) web.onResume();
+        if (pausedPoll) {
+            pausedPoll = false;
+            if (web != null) web.evaluateJavascript("window.startSource&&startSource()", null);
+        }
     }
 
     @Override
     protected void onPause() {
         visible = false;
         if (web != null) web.onPause();
+        // без фоновой работы система всё равно заморозит приложение: не опрашиваем и не говорим в свёрнутом виде
+        if (!(bgOn && ObdService.isRunning()) && !isFinishing()) {
+            generation++;
+            pausedPoll = true;
+            ObdWidget.markStale(getApplicationContext());
+        }
         super.onPause();
     }
 
@@ -673,6 +684,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         generation++;
         ObdService.stop(this);
+        ObdWidget.markStale(getApplicationContext());
         if (voice != null) voice.shutdown();
         if (updater != null) updater.unregister();
         try {

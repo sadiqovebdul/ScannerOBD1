@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import AudioToolbox
+import AVFoundation
 
 /// Окно с интерфейсом (тот же index.html, что и в Android-версии) и мост window.Android -> Swift.
 final class WebViewController: UIViewController, WKScriptMessageHandler {
@@ -40,6 +41,8 @@ final class WebViewController: UIViewController, WKScriptMessageHandler {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = bg
+        // голосовые предупреждения должны звучать и при включённом беззвучном режиме, приглушая музыку
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         let ver = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0"
         let uc = WKUserContentController()
         uc.add(self, name: "native")
