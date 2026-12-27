@@ -285,13 +285,14 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
   #segPg { position: fixed; right: max(14px, env(safe-area-inset-right, 0px)); bottom: 8px; width: 228px; z-index: 11; background: var(--s1); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.35); margin: 0; }
   #segPg button { padding: 5px 2px; font-size: 12px; }
   .tripline { display: none; }
-  #mediaBar { left: auto; right: max(0px, env(safe-area-inset-right, 0px)); top: 54px; bottom: 52px; flex-direction: row; align-items: center; justify-content: flex-end; transform: translateX(80px); }
-  #mediaBar.open { transform: none; }
-  #mediaTab { width: 32px; height: 104px; border: 1px solid var(--line); border-right: 0; border-radius: 16px 0 0 16px; }
-  #mediaTab svg { transform: rotate(90deg); }
-  #mediaBar.open #mediaTab svg { transform: rotate(-90deg); }
-  .mbtns { flex-direction: column; justify-content: center; gap: 10px; padding: 10px 6px; border: 1px solid var(--line); border-right: 0; border-radius: 26px 0 0 26px; width: 80px; box-sizing: border-box; }
-  #mediaBar.open .mbtns { box-shadow: -2px 0 12px rgba(0,0,0,.25); }
+  #mediaBar { left: auto; right: max(0px, env(safe-area-inset-right, 0px)); top: 50%; bottom: auto; flex-direction: row; align-items: stretch; justify-content: flex-end; transform: translate(80px, -50%); }
+  #mediaBar.open { transform: translate(0, -50%); }
+  #mediaTab { width: 30px; height: auto; border: 1px solid var(--line); border-right: 0; border-radius: 26px 0 0 26px; }
+  #mediaTab svg { transform: rotate(-90deg); }
+  #mediaBar.open #mediaTab svg { transform: rotate(90deg); }
+  .mbtns { flex-direction: column; justify-content: center; gap: 10px; padding: 10px 6px; border: 1px solid var(--line); border-left: 0; border-right: 0; border-radius: 0; width: 80px; box-sizing: border-box; }
+  #mediaBar.open .mbtns { box-shadow: none; }
+  #mediaBar.open { filter: drop-shadow(-2px 0 8px rgba(0,0,0,.3)); }
   .mbtns button, .mbtns button.mp { width: 62px; height: 62px; }
   body.media-on #pg-dash { margin-right: 34px; }
   body.media-on #pg-dash::after { display: none; }
