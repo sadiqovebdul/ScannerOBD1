@@ -24,6 +24,9 @@ import android.content.pm.ActivityInfo;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.MediaStore;
+import android.media.AudioManager;
+import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -491,6 +494,26 @@ public class MainActivity extends Activity {
             if (voice == null || !voice.isReady()) return false;
             voice.say("Голосовые предупреждения включены", true);
             return true;
+        }
+
+        /** Кнопки музыки: шлёт медиа-клавишу тому плееру, который сейчас играет (Spotify и др.). cmd: prev | play | next. */
+        @JavascriptInterface
+        public boolean media(String cmd) {
+            int code;
+            if ("prev".equals(cmd)) code = KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            else if ("next".equals(cmd)) code = KeyEvent.KEYCODE_MEDIA_NEXT;
+            else if ("play".equals(cmd)) code = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+            else return false;
+            try {
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am == null) return false;
+                long t = SystemClock.uptimeMillis();
+                am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
+                am.dispatchMediaKeyEvent(new KeyEvent(t, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0));
+                return true;
+            } catch (Throwable e) {
+                return false;
+            }
         }
 
         /** Фоновая работа: служба переднего плана держит приложение живым, пока оно свёрнуто. */

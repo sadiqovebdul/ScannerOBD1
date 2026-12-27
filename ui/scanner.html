@@ -110,6 +110,21 @@ button { cursor: pointer; }
 .lt.on[data-k="cold"] { background: var(--cold); } .lt.on[data-k="ok"] { background: var(--ok); }
 .tripline { color: var(--dim); font-size: 13px; }
 .tripline b { color: var(--fg); font-weight: 600; }
+/* управление музыкой (Spotify и другие плееры) */
+#mediaBar { position: fixed; z-index: 8; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  transition: transform .28s cubic-bezier(.2,.8,.2,1); transform: translateY(82px); }
+#mediaBar.open { transform: none; }
+#mediaBar > * { pointer-events: auto; }
+#mediaTab { width: 104px; height: 32px; border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--s1); color: var(--dim); display: grid; place-items: center; padding: 0; -webkit-tap-highlight-color: transparent; }
+#mediaTab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .28s; }
+#mediaBar.open #mediaTab svg { transform: rotate(180deg); }
+.mbtns { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 26px 26px 0 0; background: var(--s1); border: 1px solid var(--line); border-bottom: 0; box-shadow: none; }
+#mediaBar.open .mbtns { box-shadow: 0 -2px 12px rgba(0,0,0,.25); }
+.mbtns button { width: 76px; height: 58px; border-radius: 999px; border: 0; background: transparent; display: grid; place-items: center; color: var(--fg); padding: 0; -webkit-tap-highlight-color: transparent; }
+.mbtns button:active { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.mbtns button.mp { width: 96px; background: color-mix(in srgb, var(--accent) 18%, var(--s2)); color: var(--accent); }
+.mbtns svg { width: 34px; height: 34px; fill: currentColor; stroke: none; }
+body.media-on #pg-dash::after { content: ""; display: block; height: 36px; }
 .updbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 14px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--s1)); font-weight: 600; }
 .updbar .btn { padding: 8px 14px; min-height: 38px; flex: none; }
 .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -262,6 +277,17 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
   #segPg { position: fixed; right: max(14px, env(safe-area-inset-right, 0px)); bottom: 8px; width: 228px; z-index: 11; background: var(--s1); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.35); margin: 0; }
   #segPg button { padding: 5px 2px; font-size: 12px; }
   .tripline { display: none; }
+  #mediaBar { left: auto; right: max(0px, env(safe-area-inset-right, 0px)); top: 54px; bottom: 52px; flex-direction: row; align-items: center; justify-content: flex-end; transform: translateX(80px); }
+  #mediaBar.open { transform: none; }
+  #mediaTab { width: 32px; height: 104px; border: 1px solid var(--line); border-right: 0; border-radius: 16px 0 0 16px; }
+  #mediaTab svg { transform: rotate(90deg); }
+  #mediaBar.open #mediaTab svg { transform: rotate(-90deg); }
+  .mbtns { flex-direction: column; justify-content: center; gap: 10px; padding: 10px 6px; border: 1px solid var(--line); border-right: 0; border-radius: 26px 0 0 26px; width: 80px; box-sizing: border-box; }
+  #mediaBar.open .mbtns { box-shadow: -2px 0 12px rgba(0,0,0,.25); }
+  .mbtns button, .mbtns button.mp { width: 62px; height: 62px; }
+  body.media-on #pg-dash { margin-right: 34px; }
+  body.media-on #pg-dash::after { display: none; }
+  body.media-on #pg-dash > .adv { margin-right: 142px; }
   .cluster { grid-template-columns: 1fr 1fr .8fr; gap: 10px; }
   .cluster #dRpm { grid-column: auto; }
   .side { display: grid; gap: 10px; align-content: center; }
@@ -362,6 +388,14 @@ nav.tabs button { position: relative; }
         </div>
       </div>
     </div>
+  <div id="mediaBar" role="group" aria-label="Музыка" hidden>
+    <button id="mediaTab" aria-label="Музыка: показать или спрятать" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    <div class="mbtns">
+      <button data-c="prev" aria-label="Предыдущий трек"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6z"/><path d="M20 5v14L9.5 12z"/></svg></button>
+      <button data-c="play" class="mp" aria-label="Пауза / воспроизведение"><svg viewBox="0 0 24 24"><path d="M3 5l9 7-9 7z"/><path d="M15 5h2.6v14H15zM19.4 5H22v14h-2.6z"/></svg></button>
+      <button data-c="next" aria-label="Следующий трек"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2z"/><path d="M4 5v14l10.5-7z"/></svg></button>
+    </div>
+  </div>
   </section>
 
   <!-- ДАННЫЕ -->
@@ -536,6 +570,13 @@ nav.tabs button { position: relative; }
     </div>
     </div>
 
+    <div id="mediaBox" hidden>
+    <h2>Музыка</h2>
+    <div class="card">
+      <div class="field switch"><div><div class="t">Кнопки управления музыкой</div><small>На экране «Приборы» у нижнего края (в альбомном режиме у правого) есть язычок: нажмите на него или потяните, и выдвинутся кнопки «назад», «пауза/пуск» и «вперёд». Через несколько секунд панель прячется сама. Кнопки управляют тем плеером, который сейчас играет: Spotify, YouTube Music, Яндекс Музыка и другие.</small></div><button role="switch" id="swMedia" aria-label="Кнопки музыки"></button></div>
+    </div>
+    </div>
+
     <div id="bgBox" hidden>
     <h2>Виджет и фон</h2>
     <div class="card">
@@ -636,7 +677,7 @@ const $ = id => document.getElementById(id);
 const NATIVE = typeof window.Android !== "undefined";
 const DEF = { source: "auto", ip: "auto", port: 502, unit: 1, theme: "auto", temp: "c", spd: "kmh",
   awake: true, sound: false, vib: true, mirror: false,
-  skin: "classic", injCc: 170, fuelK: 100, thWarm: 70, bg: true, voice: true, vc: { temp: 1, knock: 1, dtc: 1, warm: 1, cut: 0, link: 1 }, gch: ["rpm", "ect", "speed", "tps"], gwin: 60,
+  skin: "classic", injCc: 170, fuelK: 100, thWarm: 70, bg: true, media: true, voice: true, vc: { temp: 1, knock: 1, dtc: 1, warm: 1, cut: 0, link: 1 }, gch: ["rpm", "ect", "speed", "tps"], gwin: 60,
   accent: "auto", gauges: ["ect", "tps", "inj", "ign", "af1", "iac"], orient: "auto", autoUpdate: true,
   thDanger: 108, thHot: 100, thCold: 60, thShift: 5500, thCut: 6300 };
 let cfg = Object.assign({}, DEF);
@@ -1245,6 +1286,7 @@ try { const x = JSON.parse(localStorage.getItem(MT_KEY) || "null"); if (x && typ
 (function sanitizeState() {
   const fin = v => typeof v === "number" && isFinite(v);
   for (const k of ["port", "unit", "injCc", "fuelK", "thWarm", "thDanger", "thHot", "thCold", "thShift", "thCut", "gwin"]) if (!fin(cfg[k]) || (k !== "unit" && cfg[k] <= 0)) cfg[k] = DEF[k];
+  cfg.media = cfg.media !== false;
   cfg.vc = Object.assign({}, DEF.vc, cfg.vc && typeof cfg.vc === "object" && !Array.isArray(cfg.vc) ? cfg.vc : {});
   for (const k of ["gch", "gauges"]) cfg[k] = Array.isArray(cfg[k]) ? cfg[k].filter(x => typeof x === "string") : DEF[k].slice();
   if (!S.mt || typeof S.mt !== "object" || Array.isArray(S.mt)) S.mt = {};
@@ -1559,7 +1601,21 @@ function showPage(p) {
   S.page = p;
   document.querySelectorAll("main > section").forEach(s => { s.hidden = s.id !== "pg-" + p; });
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === p ? "true" : "false"));
+  applyMedia();
   window.scrollTo(0, 0); tick(true);
+}
+function mediaAvail() { return NATIVE && typeof Android.media === "function"; }
+function applyMedia() {
+  const on = mediaAvail() && cfg.media !== false && S.page === "dash";
+  $("mediaBar").hidden = !on; document.body.classList.toggle("media-on", on); if (!on) mediaOpen(false);
+}
+let mediaT = 0;
+function mediaTimer() { clearTimeout(mediaT); if ($("mediaBar").classList.contains("open")) mediaT = setTimeout(() => mediaOpen(false), 6000); }
+function mediaOpen(on) { $("mediaBar").classList.toggle("open", !!on); $("mediaTab").setAttribute("aria-expanded", String(!!on)); mediaTimer(); }
+function mediaCmd(c) {
+  if (!mediaAvail()) return;
+  try { Android.media(c); } catch (e) {}
+  if (cfg.vib && NATIVE && Android.vibrate) { try { Android.vibrate(12); } catch (e) {} }
 }
 function setSeg(id, val, attr) { document.querySelectorAll("#" + id + " button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attr || "v"] === String(val)))); }
 function applyTheme() { applySkin(); applyAccent(); setTimeout(() => { drawChart(); }, 30); }
@@ -1571,7 +1627,7 @@ function refreshSettings() {
   setSeg("segSource", cfg.source); setSeg("segTheme", cfg.theme); setSeg("skins", cfg.skin); setSeg("segTemp", cfg.temp); setSeg("segSpd", cfg.spd);
   $("inIp").value = cfg.ip === "auto" ? "" : cfg.ip; $("inPort").value = cfg.port; $("inUnit").value = cfg.unit;
   ["thDanger", "thHot", "thCold", "thShift", "thCut", "thWarm", "injCc", "fuelK"].forEach(k => { $(k).value = cfg[k]; });
-  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSwitch("swBg", cfg.bg); setSwitch("swVoice", cfg.voice); renderCal(); setSeg("segOrient", cfg.orient);
+  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSwitch("swBg", cfg.bg); setSwitch("swVoice", cfg.voice); setSwitch("swMedia", cfg.media !== false); renderCal(); setSeg("segOrient", cfg.orient);
   $("srcHint").textContent = NATIVE ? "«Адаптер»: приложение подключается к Wi-Fi адаптера и читает данные по Modbus TCP." : "Это страница в браузере: живые данные доступны только в приложении Android, здесь работает демо.";
   document.querySelectorAll(".uTemp").forEach(e => { e.textContent = cfg.temp === "f" ? "°F" : "°C"; });
   document.querySelectorAll(".uDist").forEach(e => { e.textContent = cfg.spd === "mph" ? "миль" : "км"; });
@@ -1638,6 +1694,13 @@ function init() {
   $("btnCalCalc").addEventListener("click", calCalc);
   $("btnCalApply").addEventListener("click", calApply);
   $("bgBox").hidden = !(NATIVE && Android.setBackground);
+  $("mediaBox").hidden = !mediaAvail(); applyMedia();
+  $("mediaBar").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.id === "mediaTab") mediaOpen(!$("mediaBar").classList.contains("open")); else { mediaCmd(b.dataset.c); mediaTimer(); } });
+  (function () { let x0 = 0, y0 = 0; const tab = $("mediaTab");
+    tab.addEventListener("touchstart", e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+    tab.addEventListener("touchend", e => { const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, land = S.land;
+      const d = land ? -dx : -dy, o = land ? Math.abs(dy) : Math.abs(dx); if (Math.abs(d) > 24 && Math.abs(d) > o) { mediaOpen(d > 0); e.preventDefault(); } }, { passive: false });
+  })();
   $("voiceBox").hidden = !(NATIVE_VOICE || "speechSynthesis" in window);
   setT($("voiceNote"), NATIVE_VOICE ? "Голос читает само приложение, в том числе когда оно свёрнуто и включена фоновая работа. Нужен синтезатор речи с русским языком (обычно Google)." : "На iPhone голос работает, пока приложение открыто. Если звука нет, нажми «Проверить голос» один раз.");
   buildVc();
@@ -1665,7 +1728,7 @@ function init() {
   });
   ["thDanger", "thHot", "thCold", "thShift", "thCut", "thWarm", "injCc", "fuelK"].forEach(k => $(k).addEventListener("change", () => { const v = +$(k).value; if (v > 0) cfg[k] = v; $(k).value = cfg[k]; saveCfg(); buildDials(); pushWidgetCfg(); }));
   const sw = (id, key, fn) => $(id).addEventListener("click", () => { cfg[key] = !cfg[key]; saveCfg(); setSwitch(id, cfg[key]); if (fn) fn(); });
-  sw("swAutoUpd", "autoUpdate"); sw("swBg", "bg", pushBg); sw("swVoice", "voice", () => { pushWidgetCfg(); if (cfg.voice) voiceTest(); }); sw("swAwake", "awake", applyAwake); sw("swSound", "sound", () => { if (cfg.sound) beep(); }); sw("swVib", "vib", () => { if (cfg.vib) alarmTest(); }); sw("swMirror", "mirror");
+  sw("swMedia", "media", applyMedia); sw("swAutoUpd", "autoUpdate"); sw("swBg", "bg", pushBg); sw("swVoice", "voice", () => { pushWidgetCfg(); if (cfg.voice) voiceTest(); }); sw("swAwake", "awake", applyAwake); sw("swSound", "sound", () => { if (cfg.sound) beep(); }); sw("swVib", "vib", () => { if (cfg.vib) alarmTest(); }); sw("swMirror", "mirror");
   $("swatches").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg.accent = b.dataset.v; saveCfg(); document.querySelectorAll("#swatches button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); applyAccent(); drawChart(); });
   $("gaugeChips").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k, i = cfg.gauges.indexOf(k);
