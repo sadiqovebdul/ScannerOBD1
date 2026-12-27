@@ -5,10 +5,14 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /** Голос на базе системного синтезатора речи; говорит поверх музыки (приглушает её) как навигатор. */
 public final class Voice implements AlertEngine.Speaker {
@@ -20,6 +24,24 @@ public final class Voice implements AlertEngine.Speaker {
     private long pendingAt;
     private int seq;
     private AudioFocusRequest focus;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    /** Фразы, которые ещё говорятся или стоят в очереди. Пока список не пуст, музыка остаётся приглушённой. */
+    private final Set<String> live = new HashSet<String>();
+    private boolean held;
+
+    /** Сколько ждать после последней фразы, прежде чем вернуть громкость музыке (чтобы она не дёргалась между фразами). */
+    private static final long RELEASE_DELAY_MS = 450;
+    /** Пауза между «приглушить музыку» и началом речи: плеер успевает плавно убавить звук, а не «рубит» его вместе с голосом. */
+    private static final long LEAD_IN_MS = 280;
+
+    private final AudioManager.OnAudioFocusChangeListener focusListener = new AudioManager.OnAudioFocusChangeListener() {
+        @Override public void onAudioFocusChange(int change) {
+            if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                // фокус забрали (звонок и т.п.): замолкаем
+                ui.post(new Runnable() { @Override public void run() { stopAll(); } });
+            }
+        }
+    };
 
     public Voice(Context c) {
         ctx = c.getApplicationContext();
@@ -36,8 +58,9 @@ public final class Voice implements AlertEngine.Speaker {
                             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
                     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                         @Override public void onStart(String id) { }
-                        @Override public void onDone(String id) { release(); }
-                        @Override public void onError(String id) { release(); }
+                        @Override public void onDone(String id) { finished(id); }
+                        @Override public void onError(String id) { finished(id); }
+                        @Override public void onStop(String id, boolean interrupted) { finished(id); }
                     });
                     ready = true;
                     String p = pending;
@@ -54,50 +77,105 @@ public final class Voice implements AlertEngine.Speaker {
     }
 
     @Override
-    public void say(String text, boolean urgent) {
+    public void say(final String text, final boolean urgent) {
         if (!ready) {
             pending = text;
             pendingAt = System.currentTimeMillis();
             return;
         }
-        try {
-            grab();
-            tts.speak(text, urgent ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, "v" + (++seq));
-        } catch (RuntimeException ignored) {
+        final String id = "v" + (++seq);
+        synchronized (live) {
+            if (urgent) live.clear();
+            live.add(id);
+        }
+        ui.post(new Runnable() {
+            @Override public void run() {
+                if (tts == null) return;
+                ui.removeCallbacks(releaseTask);
+                boolean first = !held;
+                grab();
+                Runnable speak = new Runnable() {
+                    @Override public void run() {
+                        try {
+                            if (tts == null) return;
+                            int r = tts.speak(text, urgent ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, id);
+                            if (r != TextToSpeech.SUCCESS) finished(id);
+                        } catch (RuntimeException e) {
+                            finished(id);
+                        }
+                    }
+                };
+                if (first) ui.postDelayed(speak, LEAD_IN_MS); else ui.post(speak);
+            }
+        });
+    }
+
+    private void finished(String id) {
+        boolean empty;
+        synchronized (live) {
+            live.remove(id);
+            empty = live.isEmpty();
+        }
+        if (empty) {
+            ui.removeCallbacks(releaseTask);
+            ui.postDelayed(releaseTask, RELEASE_DELAY_MS);
         }
     }
 
+    private final Runnable releaseTask = new Runnable() {
+        @Override public void run() {
+            synchronized (live) {
+                if (!live.isEmpty()) return;
+            }
+            release();
+        }
+    };
+
+    private void stopAll() {
+        synchronized (live) { live.clear(); }
+        try { if (tts != null) tts.stop(); } catch (RuntimeException ignored) { }
+        release();
+    }
+
     private void grab() {
+        if (held) return;
         try {
+            int r;
             if (Build.VERSION.SDK_INT >= 26) {
                 if (focus == null) {
                     focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                             .setAudioAttributes(new AudioAttributes.Builder()
                                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()).build();
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                            .setOnAudioFocusChangeListener(focusListener, ui).build();
                 }
-                am.requestAudioFocus(focus);
+                r = am.requestAudioFocus(focus);
             } else {
-                am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+                r = am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
             }
+            if (r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) held = true;
         } catch (RuntimeException ignored) {
         }
     }
 
+    /** Возвращает музыке громкость. Вызывается только когда все фразы договорены. */
     private void release() {
         try {
-            if (tts != null && tts.isSpeaking()) return;
             if (Build.VERSION.SDK_INT >= 26) {
                 if (focus != null) am.abandonAudioFocusRequest(focus);
             } else {
-                am.abandonAudioFocus(null);
+                am.abandonAudioFocus(focusListener);
             }
         } catch (RuntimeException ignored) {
         }
+        held = false;
     }
 
     public void shutdown() {
         ready = false;
+        ui.removeCallbacksAndMessages(null);
+        synchronized (live) { live.clear(); }
+        release();
         try {
             if (tts != null) {
                 tts.stop();
