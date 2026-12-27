@@ -111,7 +111,7 @@ public final class FloatingGauge {
             ui.post(new Runnable() {
                 @Override public void run() {
                     fresh = false;
-                    if (view != null) view.invalidate();
+                    if (view != null && !view.dragging) view.invalidate();
                 }
             });
         }
@@ -124,7 +124,8 @@ public final class FloatingGauge {
             view = new GaugeView(ctx, Math.round(SIZES_DP[sizeIndex()] * dm.density));
             int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
             lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                    | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
             lp.x = prefs().getInt("x", Math.round(12 * dm.density));
             lp.y = prefs().getInt("y", Math.round(120 * dm.density));
@@ -132,11 +133,13 @@ public final class FloatingGauge {
             wm.addView(view, lp);
         } catch (RuntimeException e) {
             view = null;
+            return;
         }
+        prepareClose();
     }
 
     public void hide() {
-        hideClose();
+        removeClose();
         if (view == null) return;
         try {
             wm.removeView(view);
@@ -166,15 +169,18 @@ public final class FloatingGauge {
     }
 
     // ---- крестик внизу экрана: перетащите табло на него, чтобы убрать
-    private void showClose() {
+    /** Окно с крестиком создаётся заранее и скрыто: добавлять окно в момент касания — это заметный подлаг. */
+    private void prepareClose() {
         if (closeView != null) return;
         try {
             DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
             int size = Math.round(150 * dm.density);
             closeView = new CloseView(ctx, size);
+            closeView.setVisibility(View.INVISIBLE);
             int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
             WindowManager.LayoutParams cp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                    | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
             cp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
             cp.y = Math.round(24 * dm.density);
             wm.addView(closeView, cp);
@@ -183,7 +189,19 @@ public final class FloatingGauge {
         }
     }
 
+    private void showClose() {
+        if (closeView == null) prepareClose();
+        if (closeView != null) {
+            closeView.setActive(false);
+            closeView.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void hideClose() {
+        if (closeView != null) closeView.setVisibility(View.INVISIBLE);
+    }
+
+    private void removeClose() {
         if (closeView == null) return;
         try {
             wm.removeView(closeView);
@@ -194,7 +212,7 @@ public final class FloatingGauge {
 
     /** Палец над крестиком? Центр крестика берётся из его реального положения на экране. */
     private boolean closeHit(float rx, float ry) {
-        if (closeView == null) return false;
+        if (closeView == null || closeView.getVisibility() != View.VISIBLE) return false;
         int[] loc = new int[2];
         closeView.getLocationOnScreen(loc);
         float cx = loc[0] + closeView.size / 2f, cy = loc[1] + closeView.size / 2f;
@@ -247,12 +265,21 @@ public final class FloatingGauge {
         private final RectF rect = new RectF();
         private float downX, downY;
         private int startX, startY;
-        private boolean dragging, overClose;
+        boolean dragging;
+        private boolean overClose, layoutPending;
+        private final Runnable applyLayout = new Runnable() {
+            @Override public void run() {
+                layoutPending = false;
+                if (view != GaugeView.this) return;
+                try { wm.updateViewLayout(GaugeView.this, lp); } catch (RuntimeException ignored) { }
+            }
+        };
         GaugeView(Context c, int height) {
             super(c);
             h = height;
             w = Math.round(height * GaugeRenderer.ASPECT);
             shown.alive = false;
+            setLayerType(View.LAYER_TYPE_HARDWARE, null);
         }
 
         @Override protected void onMeasure(int wSpec, int hSpec) {
@@ -274,7 +301,7 @@ public final class FloatingGauge {
             cv = canvas;
             renderer.draw(this, w, h, shown);
             cv = null;
-            if (moving) postInvalidateOnAnimation();
+            if (moving && !dragging) postInvalidateOnAnimation();
         }
 
         private Canvas cv;
@@ -305,7 +332,10 @@ public final class FloatingGauge {
                         lp.x = startX + Math.round(dx);
                         lp.y = startY + Math.round(dy);
                         clamp();
-                        try { wm.updateViewLayout(this, lp); } catch (RuntimeException ignored) { }
+                        if (!layoutPending) {
+                            layoutPending = true;
+                            postOnAnimation(applyLayout);
+                        }
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
@@ -313,14 +343,22 @@ public final class FloatingGauge {
                         dismissed = true;
                         hide();
                     } else if (dragging) {
+                        dragging = false;
+                        removeCallbacks(applyLayout);
+                        layoutPending = false;
+                        try { wm.updateViewLayout(this, lp); } catch (RuntimeException ignored) { }
                         prefs().edit().putInt("x", lp.x).putInt("y", lp.y).apply();
                         hideClose();
+                        invalidate();
                     } else {
                         openApp();
                     }
+                    dragging = false;
                     return true;
                 case MotionEvent.ACTION_CANCEL:
+                    dragging = false;
                     hideClose();
+                    invalidate();
                     return true;
                 default:
                     return super.onTouchEvent(e);
