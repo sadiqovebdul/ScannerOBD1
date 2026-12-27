@@ -5,6 +5,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
@@ -28,6 +29,7 @@ public final class Voice implements AlertEngine.Speaker {
     /** Фразы, которые ещё говорятся или стоят в очереди. Пока список не пуст, музыка остаётся приглушённой. */
     private final Set<String> live = new HashSet<String>();
     private boolean held;
+    private volatile float volume = 1f;
 
     /** Сколько ждать после последней фразы, прежде чем вернуть громкость музыке (чтобы она не дёргалась между фразами). */
     private static final long RELEASE_DELAY_MS = 450;
@@ -72,6 +74,11 @@ public final class Voice implements AlertEngine.Speaker {
         });
     }
 
+    /** Громкость голоса относительно громкости мультимедиа на телефоне, 0.1..1. */
+    public void setVolume(float v) {
+        volume = v < 0.1f ? 0.1f : (v > 1f ? 1f : v);
+    }
+
     public boolean isReady() {
         return ready;
     }
@@ -98,7 +105,9 @@ public final class Voice implements AlertEngine.Speaker {
                     @Override public void run() {
                         try {
                             if (tts == null) return;
-                            int r = tts.speak(text, urgent ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, id);
+                            Bundle params = new Bundle();
+                            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume);
+                            int r = tts.speak(text, urgent ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, params, id);
                             if (r != TextToSpeech.SUCCESS) finished(id);
                         } catch (RuntimeException e) {
                             finished(id);

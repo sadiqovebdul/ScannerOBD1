@@ -127,6 +127,10 @@ button { cursor: pointer; }
 .mbtns button { width: 76px; height: 58px; border-radius: 999px; border: 0; background: transparent; display: grid; place-items: center; color: var(--fg); padding: 0; -webkit-tap-highlight-color: transparent; }
 .mbtns button:active { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .mbtns button.mp { width: 96px; background: color-mix(in srgb, var(--accent) 18%, var(--s2)); color: var(--accent); }
+.vol { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.vol label { font-size: 13px; color: var(--dim); white-space: nowrap; }
+.vol input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); height: 32px; }
+.vol b { min-width: 42px; text-align: right; font-size: 14px; }
 .mbtns svg { width: 34px; height: 34px; fill: currentColor; stroke: none; }
 body.media-on #pg-dash::after { content: ""; display: block; height: 36px; }
 .updbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 14px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--s1)); font-weight: 600; }
@@ -571,6 +575,7 @@ nav.tabs button { position: relative; }
     <h2>Голосовые предупреждения</h2>
     <div class="card">
       <div class="field switch"><div><div class="t">Говорить вслух</div><small>Приложение произносит важные события: перегрев, детонацию, ошибку Check Engine, потерю связи и окончание прогрева.</small></div><button role="switch" id="swVoice" aria-label="Голосовые предупреждения"></button></div>
+      <div class="vol"><label for="inVvol">Громкость голоса</label><input type="range" id="inVvol" min="10" max="100" step="5" aria-label="Громкость голоса"><b id="vvolV">100%</b></div>
       <div class="chips" id="vcChips" style="margin-top:12px"></div>
       <div class="btns" style="margin-top:10px"><button class="btn" id="btnVoiceTest">Проверить голос</button></div>
       <div class="sub" id="voiceNote"></div>
@@ -684,7 +689,7 @@ const $ = id => document.getElementById(id);
 const NATIVE = typeof window.Android !== "undefined";
 const DEF = { source: "auto", ip: "auto", port: 502, unit: 1, theme: "auto", temp: "c", spd: "kmh",
   awake: true, sound: false, vib: true, mirror: false,
-  skin: "classic", injCc: 170, fuelK: 100, thWarm: 70, bg: true, media: true, voice: true, vc: { temp: 1, knock: 1, dtc: 1, warm: 1, cut: 0, link: 1 }, gch: ["rpm", "ect", "speed", "tps"], gwin: 60,
+  skin: "classic", injCc: 170, fuelK: 100, thWarm: 70, bg: true, media: true, voice: true, vvol: 100, vc: { temp: 1, knock: 1, dtc: 1, warm: 1, cut: 0, link: 1 }, gch: ["rpm", "ect", "speed", "tps"], gwin: 60,
   accent: "auto", gauges: ["ect", "tps", "inj", "ign", "af1", "iac"], orient: "auto", autoUpdate: true,
   thDanger: 108, thHot: 100, thCold: 60, thShift: 5500, thCut: 6300 };
 let cfg = Object.assign({}, DEF);
@@ -1294,6 +1299,7 @@ try { const x = JSON.parse(localStorage.getItem(MT_KEY) || "null"); if (x && typ
   const fin = v => typeof v === "number" && isFinite(v);
   for (const k of ["port", "unit", "injCc", "fuelK", "thWarm", "thDanger", "thHot", "thCold", "thShift", "thCut", "gwin"]) if (!fin(cfg[k]) || (k !== "unit" && cfg[k] <= 0)) cfg[k] = DEF[k];
   cfg.media = cfg.media !== false;
+  cfg.vvol = Math.min(100, Math.max(10, Math.round(Number(cfg.vvol)) || 100));
   cfg.vc = Object.assign({}, DEF.vc, cfg.vc && typeof cfg.vc === "object" && !Array.isArray(cfg.vc) ? cfg.vc : {});
   for (const k of ["gch", "gauges"]) cfg[k] = Array.isArray(cfg[k]) ? cfg[k].filter(x => typeof x === "string") : DEF[k].slice();
   if (!S.mt || typeof S.mt !== "object" || Array.isArray(S.mt)) S.mt = {};
@@ -1450,7 +1456,7 @@ function pushWidgetCfg() {
     const l = S.an.trips[0], c = l ? cons100(l.fuel, l.km) : null;
     const vc = cfg.vc || {};
     Android.widgetCfg(JSON.stringify({ injCc: cfg.injCc, fuelK: cfg.fuelK, thHot: cfg.thHot, thDanger: cfg.thDanger, thWarm: cfg.thWarm, thCut: cfg.thCut, f: cfg.temp === "f" ? 1 : 0,
-      voice: cfg.voice ? 1 : 0, vt: vc.temp ? 1 : 0, vk: vc.knock ? 1 : 0, vd: vc.dtc ? 1 : 0, vw: vc.warm ? 1 : 0, vx: vc.cut ? 1 : 0, vl: vc.link ? 1 : 0,
+      voice: cfg.voice ? 1 : 0, vv: cfg.vvol, vt: vc.temp ? 1 : 0, vk: vc.knock ? 1 : 0, vd: vc.dtc ? 1 : 0, vw: vc.warm ? 1 : 0, vx: vc.cut ? 1 : 0, vl: vc.link ? 1 : 0,
       last: l && c !== null ? f1(c) + " л/100 км · " + f1(l.km) + " км" : "" }));
   } catch (e) {}
 }
@@ -1463,7 +1469,7 @@ const VC = [["temp", "Температура"], ["knock", "Детонация"],
 const NATIVE_VOICE = !!(NATIVE && Android.voiceTest);
 const V = { log: [], coldSince: 0, hotSince: 0, dangerSince: 0, kSince: 0, dSince: 0, init: false, seen: false, tRun: 0, dtc: false, knock: false, hot: false, warm: false, lostSaid: false, tOk: 0, tDanger: 0, tKnock: 0, tDtc: 0, tCut: 0 };
 function vSay(text, urgent) {
-  try { if (!("speechSynthesis" in window)) return false; if (urgent) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "ru-RU"; speechSynthesis.speak(u); return true; } catch (e) { return false; }
+  try { if (!("speechSynthesis" in window)) return false; if (urgent) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "ru-RU"; u.volume = cfg.vvol / 100; speechSynthesis.speak(u); return true; } catch (e) { return false; }
 }
 function voiceFeed(now, d, live) {
   if (NATIVE_VOICE || !cfg.voice || S.mode !== "adapter") return;
@@ -1634,7 +1640,7 @@ function refreshSettings() {
   setSeg("segSource", cfg.source); setSeg("segTheme", cfg.theme); setSeg("skins", cfg.skin); setSeg("segTemp", cfg.temp); setSeg("segSpd", cfg.spd);
   $("inIp").value = cfg.ip === "auto" ? "" : cfg.ip; $("inPort").value = cfg.port; $("inUnit").value = cfg.unit;
   ["thDanger", "thHot", "thCold", "thShift", "thCut", "thWarm", "injCc", "fuelK"].forEach(k => { $(k).value = cfg[k]; });
-  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSwitch("swBg", cfg.bg); setSwitch("swVoice", cfg.voice); setSwitch("swMedia", cfg.media !== false); renderCal(); setSeg("segOrient", cfg.orient);
+  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSwitch("swBg", cfg.bg); setSwitch("swVoice", cfg.voice); $("inVvol").value = cfg.vvol; $("vvolV").textContent = cfg.vvol + "%"; setSwitch("swMedia", cfg.media !== false); renderCal(); setSeg("segOrient", cfg.orient);
   $("srcHint").textContent = NATIVE ? "«Адаптер»: приложение подключается к Wi-Fi адаптера и читает данные по Modbus TCP." : "Это страница в браузере: живые данные доступны только в приложении Android, здесь работает демо.";
   document.querySelectorAll(".uTemp").forEach(e => { e.textContent = cfg.temp === "f" ? "°F" : "°C"; });
   document.querySelectorAll(".uDist").forEach(e => { e.textContent = cfg.spd === "mph" ? "миль" : "км"; });
@@ -1713,6 +1719,8 @@ function init() {
   buildVc();
   $("vcChips").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cfg.vc = Object.assign({}, cfg.vc); cfg.vc[b.dataset.k] = cfg.vc[b.dataset.k] ? 0 : 1; saveCfg(); buildVc(); pushWidgetCfg(); });
   $("btnVoiceTest").addEventListener("click", voiceTest);
+  $("inVvol").addEventListener("input", () => { cfg.vvol = +$("inVvol").value; $("vvolV").textContent = cfg.vvol + "%"; });
+  $("inVvol").addEventListener("change", () => { cfg.vvol = +$("inVvol").value; saveCfg(); pushWidgetCfg(); voiceTest(); });
   $("btnQuit").addEventListener("click", () => { try { if (NATIVE && Android.exit) Android.exit(); } catch (e) {} });
   setSeg("segTrip", S.tripTab);
   $("btnAnCopy").addEventListener("click", () => copyText(anCsv(), "CSV аналитики скопирован"));

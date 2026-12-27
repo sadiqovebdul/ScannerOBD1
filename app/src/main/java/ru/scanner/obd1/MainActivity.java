@@ -130,6 +130,7 @@ public class MainActivity extends Activity {
         wf.fahr = o.optInt("f", 0) == 1;
         wf.last = o.optString("last", "");
         if (alerts != null) alerts.configure(o);
+        if (voice != null) voice.setVolume(o.optInt("vv", 100) / 100f);
     }
 
     /** Уведомления нужны только чтобы показать, что приложение работает в фоне; спрашиваем один раз. */
