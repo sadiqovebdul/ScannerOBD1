@@ -5,7 +5,14 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.provider.Settings;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
@@ -59,6 +66,7 @@ public class MainActivity extends Activity {
     private volatile int wantMode = 0;
     private volatile int appliedMode = -1;
     private volatile boolean visible = true;
+    static volatile boolean foreground = false;
     private volatile Network wifiNet;
     private volatile Network cbNet;
     private volatile String phoneIp = "", gwIp = "";
@@ -106,13 +114,6 @@ public class MainActivity extends Activity {
         voice = new Voice(this);
         alerts = new AlertEngine(voice);
         overlay = new FloatingGauge(getApplicationContext());
-        overlay.setOnHiddenByUser(new Runnable() {
-            @Override public void run() {
-                ovOn = false;
-                getSharedPreferences("widget", MODE_PRIVATE).edit().putBoolean("ovOn", false).apply();
-                if (!bgOn) ObdService.stop(MainActivity.this);
-            }
-        });
         loadWidgetCfg();
         if (ovOn) ObdService.start(this);
         web.addJavascriptInterface(new Bridge(), "Android");
@@ -121,6 +122,15 @@ public class MainActivity extends Activity {
 
         bindWifi();
         askLocalNetwork();
+    }
+
+    private boolean mediaAccess() {
+        try {
+            String s = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            return s != null && s.contains(getPackageName());
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private void loadWidgetCfg() {
@@ -599,6 +609,65 @@ public class MainActivity extends Activity {
             return overlay == null ? 1 : overlay.sizeIndex();
         }
 
+        /** Открывать приложение при подключении к Wi-Fi адаптера. on / notify (только уведомление, нет разрешения поверх окон) / off. */
+        @JavascriptInterface
+        public String autoOpen(boolean on) {
+            AutoOpenReceiver.setEnabled(getApplicationContext(), on);
+            if (on) askNotifications();
+            return autoOpenState();
+        }
+
+        @JavascriptInterface
+        public String autoOpenState() {
+            if (!AutoOpenReceiver.enabled(getApplicationContext())) return "off";
+            return FloatingGauge.canDraw(MainActivity.this) ? "on" : "notify";
+        }
+
+        /** Что играет сейчас: {"a":доступ выдан,"t":название,"r":исполнитель,"p":играет}. Название видно только с доступом к уведомлениям. */
+        @JavascriptInterface
+        public String mediaInfo() {
+            JSONObject o = new JSONObject();
+            try {
+                boolean acc = mediaAccess();
+                o.put("a", acc);
+                if (acc) {
+                    MediaSessionManager m = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
+                    java.util.List<MediaController> l = m.getActiveSessions(new ComponentName(MainActivity.this, MediaListener.class));
+                    MediaController pick = null;
+                    for (MediaController c : l) {
+                        PlaybackState st = c.getPlaybackState();
+                        if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; }
+                    }
+                    if (pick == null && !l.isEmpty()) pick = l.get(0);
+                    if (pick != null) {
+                        MediaMetadata md = pick.getMetadata();
+                        PlaybackState st = pick.getPlaybackState();
+                        if (md != null) {
+                            String t = md.getString(MediaMetadata.METADATA_KEY_TITLE);
+                            String r = md.getString(MediaMetadata.METADATA_KEY_ARTIST);
+                            o.put("t", t == null ? "" : t);
+                            o.put("r", r == null ? "" : r);
+                        }
+                        o.put("p", st != null && st.getState() == PlaybackState.STATE_PLAYING);
+                    }
+                }
+            } catch (Throwable e) {
+                // нет сессий или система отказала: просто без названия
+            }
+            return o.toString();
+        }
+
+        /** Открывает системный экран «Доступ к уведомлениям», где нужно включить приложение. */
+        @JavascriptInterface
+        public void mediaAccessOpen() {
+            try {
+                Intent i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (RuntimeException ignored) {
+            }
+        }
+
         @JavascriptInterface
         public void setMode(int m) {
             wantMode = m == 1 ? 1 : 0;
@@ -738,7 +807,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         visible = true;
-        if (overlay != null) overlay.hide();
+        foreground = true;
+        if (overlay != null) { overlay.hide(); overlay.resetDismiss(); }
         if (ovOn && FloatingGauge.canDraw(this)) ObdService.start(this);
         if (web != null) web.onResume();
         if (pausedPoll) {
@@ -750,6 +820,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         visible = false;
+        foreground = false;
         if (web != null) web.onPause();
         // без фоновой работы система всё равно заморозит приложение: не опрашиваем и не говорим в свёрнутом виде
         if (ovOn && overlay != null && !isFinishing() && FloatingGauge.canDraw(this)) overlay.show();

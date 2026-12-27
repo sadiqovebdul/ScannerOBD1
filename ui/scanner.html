@@ -114,6 +114,8 @@ button { cursor: pointer; }
 #mediaBar { position: fixed; z-index: 8; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; pointer-events: none;
   transition: transform .28s cubic-bezier(.2,.8,.2,1); transform: translateY(82px); }
 #mediaBar.open { transform: none; }
+#mediaTrack { position: fixed; z-index: 9; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -8px); max-width: min(86vw, 520px); padding: 8px 16px; border-radius: 999px; background: var(--s1); border: 1px solid var(--line); box-shadow: 0 2px 12px rgba(0,0,0,.3); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+#mediaTrack.show { opacity: 1; transform: translate(-50%, 0); }
 #mediaBar > * { pointer-events: auto; }
 #mediaTab { width: 104px; height: 32px; border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--s1); color: var(--dim); display: grid; place-items: center; padding: 0; -webkit-tap-highlight-color: transparent; }
 #mediaTab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .28s; }
@@ -164,6 +166,17 @@ h2 { margin: 6px 0 0; font: 600 13px var(--disp); letter-spacing: .12em; text-tr
 /* поездка */
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .stat .num { font-size: 26px; font-weight: 600; margin-top: 4px; }
+#anStyle { margin-bottom: 12px; }
+.dsc { display: flex; align-items: center; gap: 16px; }
+.dsc .ring { flex: none; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; font-weight: 700; background: conic-gradient(var(--c) calc(var(--p) * 1%), color-mix(in srgb, var(--dim) 22%, transparent) 0); position: relative; }
+.dsc .ring::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--s1); }
+.dsc .ring span { position: relative; }
+.dsc .tx b { font-size: 17px; display: block; }
+.dsc .tx small { color: var(--dim); font-size: 13px; line-height: 1.4; display: block; margin-top: 3px; }
+.dsg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
+.dsg div { background: var(--s2); border-radius: 12px; padding: 9px 11px; }
+.dsg em { font-style: normal; font-size: 12px; color: var(--dim); display: block; }
+.dsg strong { font-size: 18px; font-weight: 600; }
 .stat .num small { font-size: 12px; color: var(--dim); font-weight: 500; margin-left: 3px; }
 .seg { display: flex; background: var(--s2); border-radius: 12px; padding: 3px; gap: 2px; }
 .seg button { flex: 1; border: 0; background: transparent; padding: 9px 4px; border-radius: 9px; font-size: 13px; color: var(--dim); min-width: 0; }
@@ -441,6 +454,8 @@ nav.tabs button { position: relative; }
     <div class="btns"><button class="btn danger" id="btnTripReset">Сбросить поездку</button></div>
     </div>
     <div id="tripAn" hidden>
+      <h2>Стиль вождения</h2>
+      <div class="card" id="anStyle"></div>
       <div class="stats" id="anSum"></div>
       <h2>Смесь по дням</h2>
       <div class="card"><div id="anMix"></div><div class="sub" id="anMixNote"></div></div>
@@ -580,16 +595,26 @@ nav.tabs button { position: relative; }
     <h2>Музыка</h2>
     <div class="card">
       <div class="field switch"><div><div class="t">Кнопки управления музыкой</div><small>На экране «Приборы» у нижнего края (в альбомном режиме у правого) есть язычок: нажмите на него или потяните, и выдвинутся кнопки «назад», «пауза/пуск» и «вперёд». Через несколько секунд панель прячется сама. Кнопки управляют тем плеером, который сейчас играет: Spotify, YouTube Music, Яндекс Музыка и другие.</small></div><button role="switch" id="swMedia" aria-label="Кнопки музыки"></button></div>
+      <div class="btns" style="margin-top:10px" id="mtAccRow" hidden><button class="btn" id="btnMtAcc">Показывать название трека</button></div>
+      <div class="sub" id="mtNote"></div>
     </div>
     </div>
 
     <div id="ovBox" hidden>
     <h2>Табло поверх приложений</h2>
     <div class="card">
-      <div class="field switch"><div><div class="t">Мини-табло на экране</div><small>Когда приложение свёрнуто, поверх Waze, карт и других программ висит круглое табло: обороты, скорость и температура ОЖ. Его можно перетащить, касание открывает приложение, долгое нажатие убирает табло.</small></div><button role="switch" id="swOv" aria-label="Табло поверх приложений"></button></div>
+      <div class="field switch"><div><div class="t">Мини-табло на экране</div><small>Когда приложение свёрнуто, поверх Waze, карт и других программ висит круглое табло: обороты, скорость и температура ОЖ. Его можно перетащить, касание открывает приложение. Чтобы убрать, перетащите табло на крестик, который появляется внизу: оно вернётся, когда вы снова откроете приложение и свернёте его.</small></div><button role="switch" id="swOv" aria-label="Табло поверх приложений"></button></div>
       <div class="chips" id="ovSize" style="margin-top:12px"></div>
       <div class="btns" style="margin-top:10px" id="ovPermRow" hidden><button class="btn" id="btnOvPerm">Выдать разрешение</button></div>
       <div class="sub" id="ovNote"></div>
+    </div>
+    </div>
+
+    <div id="aoBox" hidden>
+    <h2>Автооткрытие</h2>
+    <div class="card">
+      <div class="field switch"><div><div class="t">Открывать при подключении к адаптеру</div><small>Когда телефон подключается к Wi-Fi адаптера, приложение открывается само и начинает читать данные.</small></div><button role="switch" id="swAo" aria-label="Автооткрытие при подключении к адаптеру"></button></div>
+      <div class="sub" id="aoNote"></div>
     </div>
     </div>
 
@@ -617,6 +642,8 @@ nav.tabs button { position: relative; }
     <div class="logo" role="img" aria-label="Логотип"></div>
   </section>
 </main>
+
+<div id="mediaTrack" aria-live="polite"></div>
 
 <nav class="tabs" id="tabs" role="tablist" aria-label="Разделы">
   <button role="tab" data-p="dash" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-6"/></svg>Приборы</button>
@@ -1189,6 +1216,32 @@ function anFinish() {
   if (c && c.run >= 60) { A.trips.unshift(c); if (A.trips.length > 60) A.trips.length = 60; }
   anSave();
 }
+// ---- стиль вождения: резкие разгоны и торможения, время на высоких оборотах и с газом в пол
+const DS_RPM = 4500, DS_TPS = 63;
+const DS = { h: [], up: true, dn: true };
+function dsFeed(now, d, c, dt) {
+  const h = DS.h; h.push([now, d.speed]); while (h.length > 2 && now - h[0][0] > 1500) h.shift();
+  if (d.speed > 3) { if (d.rpm >= DS_RPM) c.hr = (c.hr || 0) + dt; if (d.tps >= DS_TPS) c.ft = (c.ft || 0) + dt; }
+  if (h.length < 3 || now - h[0][0] < 700) return;
+  const a = (d.speed - h[0][1]) / ((now - h[0][0]) / 1000) / 3.6;   // м/с²
+  if (a > 2.0 && DS.up && d.speed > 3) { DS.up = false; c.da = (c.da || 0) + 1; } else if (a < 1.0) DS.up = true;
+  if (a < -2.5 && DS.dn) { DS.dn = false; c.db = (c.db || 0) + 1; } else if (a > -1.2) DS.dn = true;
+}
+// оценка 0..100 по набору поездок; null, если ехали слишком мало
+function dsScore(list) {
+  let km = 0, mv = 0, da = 0, db = 0, hr = 0, ft = 0;
+  list.forEach(x => { km += x.km || 0; mv += x.mv || 0; da += x.da || 0; db += x.db || 0; hr += x.hr || 0; ft += x.ft || 0; });
+  if (mv < 120 || km < 1) return null;
+  const p1 = Math.min(40, 5 * (da + db) / Math.max(0.5, km / 10)), p2 = Math.min(30, 60 * hr / mv), p3 = Math.min(20, 40 * ft / mv);
+  const score = Math.max(0, Math.round(100 - p1 - p2 - p3));
+  const worst = p1 >= p2 && p1 >= p3 ? "a" : (p2 >= p3 ? "r" : "t");
+  const label = score >= 85 ? "Плавный" : score >= 65 ? "Обычный" : score >= 45 ? "Резковатый" : "Агрессивный";
+  const tip = score >= 85 ? "Так держать: плавная езда экономит топливо и ресурс мотора."
+    : worst === "a" ? "Больше всего очков уходит на резкие разгоны и торможения. Разгоняйтесь и тормозите плавнее, расход заметно снизится."
+    : worst === "r" ? "Много времени на высоких оборотах. Переключайтесь раньше, мотору и бензобаку так легче."
+    : "Часто газ почти в пол. Нажимайте педаль мягче, особенно на разгоне.";
+  return { score, label, tip, da, db, hr: 100 * hr / mv, ft: 100 * ft / mv, km, p1, p2, p3 };
+}
 function anFeed(now, d, dt) {
   const A = S.an;
   if (A.cur && now - A.cur.t1 > 120000) anFinish();
@@ -1197,6 +1250,7 @@ function anFeed(now, d, dt) {
   const c = A.cur, key = dayKey(now), D = A.days[key] || (A.days[key] = { run: 0, km: 0, fuel: 0, n: 0, a1: 0, a2: 0 });
   const fl = fuelCcPerS(d) * dt / 1000, km = d.speed > 2 ? d.speed * dt / 3600 : 0;
   c.t1 = now; c.run += dt; c.fuel += fl; c.km += km; if (km) c.mv += dt;
+  dsFeed(now, d, c, dt);
   if (d.speed > c.vmax) c.vmax = d.speed; if (d.rpm > c.rmax) c.rmax = d.rpm; if (d.ectRaw >= 6 && d.ect > c.tmax) c.tmax = d.ect;
   D.run += dt; D.km += km; D.fuel += fl;
   if (d.o2loop && d.ect >= 75 && d.rpm >= 600) { D.n += dt; D.a1 += d.af1 * dt; D.a2 += d.af2 * dt; }
@@ -1209,10 +1263,14 @@ function renderAn() {
   const list = (A.cur ? [A.cur] : []).concat(A.trips);
   let km = 0, fl = 0, n = 0; list.forEach(x => { if (x.t0 >= wk) { km += x.km; fl += x.fuel; n++; } });
   const cs = cons100(fl, km);
+  const ds = dsScore(list.filter(x => x.t0 >= wk));
+  setH($("anStyle"), ds ? `<div class="dsc"><div class="ring" style="--p:${ds.score};--c:${ds.score >= 85 ? "#3ddc57" : ds.score >= 65 ? "#e6c01a" : ds.score >= 45 ? "#f08a24" : "#ee4036"}"><span>${ds.score}</span></div><div class="tx"><b>${ds.label}</b><small>За 7 дней. ${ds.tip}</small></div></div>
+    <div class="dsg"><div><em>Резких разгонов</em><strong>${ds.da}</strong></div><div><em>Резких торможений</em><strong>${ds.db}</strong></div><div><em>Выше ${DS_RPM} об/мин</em><strong>${f0(ds.hr)} %</strong></div><div><em>Газ почти в пол</em><strong>${f0(ds.ft)} %</strong></div></div>`
+    : '<div class="empty">Оценка появится после первой поездки: нужно проехать хотя бы 1 км и 2 минуты в движении.</div>');
   setH($("anSum"), [["Поездок за 7 дней", String(n), ""], ["Пройдено", f1(cvD(km)), unitD], ["Израсходовано (оценка)", f1(fl), "л"], ["Средний расход", cs === null ? "--" : f1(cs), "л/100 км"]]
     .map(x => `<div class="card stat"><div class="lab">${x[0]}</div><div class="num">${x[1]}<small>${x[2]}</small></div></div>`).join(""));
   setH($("anTrips"), list.length ? list.slice(0, 25).map(x => { const c = cons100(x.fuel, x.km), live = x === A.cur;
-    return `<div class="ev" data-lv="0"><time>${dmy(x.t0)}<br>${clock(x.t0).slice(0, 5)}</time><b>${live ? "идёт сейчас · " : ""}${f1(cvD(x.km))} ${unitD} · ${c === null ? "-- " : f1(c) + " "}л/100 км</b><span>${durMin(x.run)} · ${f1(x.fuel)} л · ОЖ макс ${x.tmax > -90 ? f0(cvT(x.tmax)) + "°" : "--"} · до ${f0(cvS(x.vmax))} ${cfg.spd === "mph" ? "миль/ч" : "км/ч"}</span></div>`; }).join("")
+    return `<div class="ev" data-lv="0"><time>${dmy(x.t0)}<br>${clock(x.t0).slice(0, 5)}</time><b>${live ? "идёт сейчас · " : ""}${f1(cvD(x.km))} ${unitD} · ${c === null ? "-- " : f1(c) + " "}л/100 км</b><span>${durMin(x.run)} · ${f1(x.fuel)} л · ОЖ макс ${x.tmax > -90 ? f0(cvT(x.tmax)) + "°" : "--"} · до ${f0(cvS(x.vmax))} ${cfg.spd === "mph" ? "миль/ч" : "км/ч"}${(t => t ? " · стиль " + t.score : "")(dsScore([x]))}</span></div>`; }).join("")
     : '<div class="empty">Поездок пока нет. Они появятся, когда ты проедешь минуту с подключённым адаптером.</div>');
   const days = Object.keys(A.days).sort().filter(k => A.days[k].n >= 60).slice(-14);
   setH($("anMix"), days.length ? days.map(k => { const D = A.days[k], b1 = D.a1 / D.n, b2 = D.a2 / D.n, c = v => Math.max(-25, Math.min(25, v)), w = v => Math.abs(c(v)) / 25 * 50;
@@ -1228,9 +1286,9 @@ function renderAn() {
   setT($("anMixNote"), note);
 }
 function anCsv() {
-  const A = S.an, t = A.trips.map(x => [dayKey(x.t0), clock(x.t0), Math.round(x.run / 60), x.km.toFixed(2), x.fuel.toFixed(2), (cons100(x.fuel, x.km) || 0).toFixed(1), Math.round(x.vmax), Math.round(x.rmax), x.tmax > -90 ? x.tmax.toFixed(0) : ""].join(","));
+  const A = S.an, t = A.trips.map(x => [dayKey(x.t0), clock(x.t0), Math.round(x.run / 60), x.km.toFixed(2), x.fuel.toFixed(2), (cons100(x.fuel, x.km) || 0).toFixed(1), Math.round(x.vmax), Math.round(x.rmax), x.tmax > -90 ? x.tmax.toFixed(0) : "", x.da | 0, x.db | 0, (t => t ? t.score : "")(dsScore([x]))].join(","));
   const d = Object.keys(A.days).sort().map(k => { const D = A.days[k]; return [k, Math.round(D.run / 60), D.km.toFixed(2), D.fuel.toFixed(2), D.n ? (D.a1 / D.n).toFixed(1) : "", D.n ? (D.a2 / D.n).toFixed(1) : "", Math.round(D.n)].join(","); });
-  return "\ufeffdate,start,minutes,km,fuel_l,l_per_100km,vmax_kmh,rmax_rpm,ect_max_c\n" + t.join("\n") + "\n\ndate,minutes,km,fuel_l,af1_avg_pct,af2_avg_pct,loop_seconds\n" + d.join("\n") + "\n";
+  return "\ufeffdate,start,minutes,km,fuel_l,l_per_100km,vmax_kmh,rmax_rpm,ect_max_c,harsh_accel,harsh_brake,style_score\n" + t.join("\n") + "\n\ndate,minutes,km,fuel_l,af1_avg_pct,af2_avg_pct,loop_seconds\n" + d.join("\n") + "\n";
 }
 if (S.an.cur && Date.now() - S.an.cur.t1 > 120000) anFinish();
 
@@ -1314,6 +1372,7 @@ try { const x = JSON.parse(localStorage.getItem(MT_KEY) || "null"); if (x && typ
   S.snaps = S.snaps.filter(x => x && typeof x === "object" && Array.isArray(x.pre) && Array.isArray(x.post));
   if (!Array.isArray(S.an.trips)) S.an.trips = [];
   S.an.trips = S.an.trips.filter(x => x && typeof x === "object" && fin(x.km) && fin(x.fuel));
+  S.an.trips.forEach(x => { ["mv", "da", "db", "hr", "ft"].forEach(k => { if (!fin(x[k])) x[k] = 0; }); });
   if (!S.an.days || typeof S.an.days !== "object") S.an.days = {};
 })();
 function mtSave() { try { localStorage.setItem(MT_KEY, JSON.stringify(S.mt)); } catch (e) {} }
@@ -1636,10 +1695,32 @@ function mediaAvail() { return NATIVE && typeof Android.media === "function"; }
 function applyMedia() {
   const on = mediaAvail() && cfg.media !== false && S.page === "dash";
   $("mediaBar").hidden = !on; document.body.classList.toggle("media-on", on); if (!on) mediaOpen(false);
+  clearInterval(mtPoll); mtPoll = 0; if (on) { mediaPoll(false); mtPoll = setInterval(() => mediaPoll(false), 2500); }
+}
+const AOP = () => NATIVE && typeof Android.autoOpen === "function";
+function aoRefresh() {
+  if (!AOP()) return;
+  let st = "off"; try { st = Android.autoOpenState(); } catch (e) {}
+  setSwitch("swAo", st !== "off");
+  $("aoNote").textContent = st === "on" ? "Приложение откроется поверх экрана, как только телефон подключится к адаптеру." : st === "notify" ? "Чтобы приложение открывалось само, включите «Поверх других приложений» в блоке «Табло поверх приложений». Пока вместо этого придёт уведомление: нажмите его, и приложение откроется." : "";
+}
+let mtLast = "", mtShowT = 0, mtPoll = 0;
+function showTrack(t) {
+  const el = $("mediaTrack"); el.textContent = "♪ " + t; el.classList.add("show");
+  clearTimeout(mtShowT); mtShowT = setTimeout(() => el.classList.remove("show"), 4500);
+}
+function mediaPoll(open) {
+  if (!(mediaAvail() && typeof Android.mediaInfo === "function")) return;
+  let o = {}; try { o = JSON.parse(Android.mediaInfo()); } catch (e) {}
+  $("mtAccRow").hidden = !!o.a;
+  $("mtNote").textContent = o.a ? "Название трека показывается на несколько секунд при смене песни и когда вы выдвигаете панель." : "Чтобы видеть название играющего трека, включите для приложения «Доступ к уведомлениям». Приложение читает только название трека, содержимое уведомлений не читает. Если переключатель серый: Настройки телефона → Приложения → Сканер OBD-1 → три точки → «Разрешить ограниченные настройки».";
+  if (!o.a || !o.t) return;
+  const t = (o.r ? o.r + " — " : "") + o.t;
+  if (t !== mtLast || open) { mtLast = t; showTrack(t); }
 }
 let mediaT = 0;
 function mediaTimer() { clearTimeout(mediaT); if ($("mediaBar").classList.contains("open")) mediaT = setTimeout(() => mediaOpen(false), 6000); }
-function mediaOpen(on) { $("mediaBar").classList.toggle("open", !!on); $("mediaTab").setAttribute("aria-expanded", String(!!on)); mediaTimer(); }
+function mediaOpen(on) { if (on) mediaPoll(true); $("mediaBar").classList.toggle("open", !!on); $("mediaTab").setAttribute("aria-expanded", String(!!on)); mediaTimer(); }
 function mediaCmd(c) {
   if (!mediaAvail()) return;
   try { Android.media(c); } catch (e) {}
@@ -1655,7 +1736,7 @@ function refreshSettings() {
   setSeg("segSource", cfg.source); setSeg("segTheme", cfg.theme); setSeg("skins", cfg.skin); setSeg("segTemp", cfg.temp); setSeg("segSpd", cfg.spd);
   $("inIp").value = cfg.ip === "auto" ? "" : cfg.ip; $("inPort").value = cfg.port; $("inUnit").value = cfg.unit;
   ["thDanger", "thHot", "thCold", "thShift", "thCut", "thWarm", "injCc", "fuelK"].forEach(k => { $(k).value = cfg[k]; });
-  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSwitch("swBg", cfg.bg); setSwitch("swVoice", cfg.voice); ovRefresh(); $("inVvol").value = cfg.vvol; $("vvolV").textContent = cfg.vvol + "%"; setSwitch("swMedia", cfg.media !== false); renderCal(); setSeg("segOrient", cfg.orient);
+  setSwitch("swAwake", cfg.awake); setSwitch("swSound", cfg.sound); setSwitch("swVib", cfg.vib); setSwitch("swMirror", cfg.mirror); setSwitch("swAutoUpd", cfg.autoUpdate); setSwitch("swBg", cfg.bg); setSwitch("swVoice", cfg.voice); ovRefresh(); aoRefresh(); $("inVvol").value = cfg.vvol; $("vvolV").textContent = cfg.vvol + "%"; setSwitch("swMedia", cfg.media !== false); renderCal(); setSeg("segOrient", cfg.orient);
   $("srcHint").textContent = NATIVE ? "«Адаптер»: приложение подключается к Wi-Fi адаптера и читает данные по Modbus TCP." : "Это страница в браузере: живые данные доступны только в приложении Android, здесь работает демо.";
   document.querySelectorAll(".uTemp").forEach(e => { e.textContent = cfg.temp === "f" ? "°F" : "°C"; });
   document.querySelectorAll(".uDist").forEach(e => { e.textContent = cfg.spd === "mph" ? "миль" : "км"; });
@@ -1724,6 +1805,13 @@ function init() {
   $("bgBox").hidden = !(NATIVE && Android.setBackground);
   $("mediaBox").hidden = !mediaAvail(); applyMedia();
   $("ovBox").hidden = !OVL();
+  $("aoBox").hidden = !AOP();
+  if (AOP()) {
+    $("swAo").addEventListener("click", () => { let st = "off"; try { st = Android.autoOpenState(); Android.autoOpen(st === "off"); } catch (e) {} aoRefresh(); });
+    aoRefresh();
+  }
+  $("btnMtAcc").addEventListener("click", () => { try { Android.mediaAccessOpen(); } catch (e) {} });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { aoRefresh(); mediaPoll(false); } });
   if (OVL()) {
     $("swOv").addEventListener("click", () => { let st = "off"; try { st = Android.overlayState(); } catch (e) {} let r = "off"; try { r = Android.overlay(st === "off"); } catch (e) {} ovRefresh(); if (r === "perm") toast("Разрешите «Поверх других приложений» и вернитесь в приложение"); });
     $("btnOvPerm").addEventListener("click", () => { try { Android.overlay(true); } catch (e) {} });

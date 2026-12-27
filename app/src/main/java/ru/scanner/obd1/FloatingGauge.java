@@ -16,6 +16,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -39,6 +40,9 @@ public final class FloatingGauge {
     private WindowManager.LayoutParams lp;
     private Runnable onHiddenByUser;
     private volatile boolean fresh;
+    /** Табло убрали перетаскиванием на крестик: до следующего открытия приложения не показываем. */
+    private boolean dismissed;
+    private CloseView closeView;
 
     public FloatingGauge(Context appCtx) {
         ctx = appCtx;
@@ -61,6 +65,11 @@ public final class FloatingGauge {
 
     public void setOnHiddenByUser(Runnable r) {
         onHiddenByUser = r;
+    }
+
+    /** Вызывать, когда приложение снова открыли: при следующем сворачивании табло вернётся. */
+    public void resetDismiss() {
+        dismissed = false;
     }
 
     public boolean isShown() {
@@ -109,7 +118,7 @@ public final class FloatingGauge {
     }
 
     public void show() {
-        if (view != null || !canDraw(ctx)) return;
+        if (view != null || dismissed || !canDraw(ctx)) return;
         try {
             DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
             view = new GaugeView(ctx, Math.round(SIZES_DP[sizeIndex()] * dm.density));
@@ -127,6 +136,7 @@ public final class FloatingGauge {
     }
 
     public void hide() {
+        hideClose();
         if (view == null) return;
         try {
             wm.removeView(view);
@@ -155,6 +165,80 @@ public final class FloatingGauge {
         }
     }
 
+    // ---- крестик внизу экрана: перетащите табло на него, чтобы убрать
+    private void showClose() {
+        if (closeView != null) return;
+        try {
+            DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+            int size = Math.round(150 * dm.density);
+            closeView = new CloseView(ctx, size);
+            int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+            WindowManager.LayoutParams cp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
+            cp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            cp.y = Math.round(24 * dm.density);
+            wm.addView(closeView, cp);
+        } catch (RuntimeException e) {
+            closeView = null;
+        }
+    }
+
+    private void hideClose() {
+        if (closeView == null) return;
+        try {
+            wm.removeView(closeView);
+        } catch (RuntimeException ignored) {
+        }
+        closeView = null;
+    }
+
+    /** Палец над крестиком? Центр крестика берётся из его реального положения на экране. */
+    private boolean closeHit(float rx, float ry) {
+        if (closeView == null) return false;
+        int[] loc = new int[2];
+        closeView.getLocationOnScreen(loc);
+        float cx = loc[0] + closeView.size / 2f, cy = loc[1] + closeView.size / 2f;
+        return Math.hypot(rx - cx, ry - cy) < closeView.size * 0.42f;
+    }
+
+    private final class CloseView extends View {
+        final int size;
+        private boolean active;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        CloseView(Context c, int size) {
+            super(c);
+            this.size = size;
+        }
+
+        void setActive(boolean a) {
+            active = a;
+            invalidate();
+        }
+
+        @Override protected void onMeasure(int wSpec, int hSpec) {
+            setMeasuredDimension(size, size);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float cx = size / 2f, cy = size / 2f, r = size * (active ? 0.34f : 0.26f);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(active ? 0xE6D93025 : 0xCC20262B);
+            c.drawCircle(cx, cy, r, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(size * 0.012f);
+            p.setColor(active ? 0xFFFFFFFF : 0x88FFFFFF);
+            c.drawCircle(cx, cy, r, p);
+            p.setStrokeWidth(size * 0.035f);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(0xFFFFFFFF);
+            float k = r * 0.38f;
+            c.drawLine(cx - k, cy - k, cx + k, cy + k, p);
+            c.drawLine(cx - k, cy + k, cx + k, cy - k, p);
+            p.setStrokeCap(Paint.Cap.BUTT);
+        }
+    }
+
     /** Окно с рисунком и перетаскиванием. */
     private final class GaugeView extends View implements GaugeRenderer.Gfx {
         final int w, h;
@@ -163,15 +247,7 @@ public final class FloatingGauge {
         private final RectF rect = new RectF();
         private float downX, downY;
         private int startX, startY;
-        private boolean dragging, longDone;
-        private final Runnable longPress = new Runnable() {
-            @Override public void run() {
-                longDone = true;
-                hide();
-                if (onHiddenByUser != null) onHiddenByUser.run();
-            }
-        };
-
+        private boolean dragging, overClose;
         GaugeView(Context c, int height) {
             super(c);
             h = height;
@@ -211,16 +287,21 @@ public final class FloatingGauge {
                     startX = lp.x;
                     startY = lp.y;
                     dragging = false;
-                    longDone = false;
-                    ui.postDelayed(longPress, 1100);
+                    overClose = false;
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     if (!dragging && Math.hypot(dx, dy) > 12 * getResources().getDisplayMetrics().density) {
                         dragging = true;
-                        ui.removeCallbacks(longPress);
+                        showClose();
                     }
                     if (dragging) {
+                        boolean over = closeHit(e.getRawX(), e.getRawY());
+                        if (over != overClose) {
+                            overClose = over;
+                            if (closeView != null) closeView.setActive(over);
+                            if (over) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        }
                         lp.x = startX + Math.round(dx);
                         lp.y = startY + Math.round(dy);
                         clamp();
@@ -228,12 +309,18 @@ public final class FloatingGauge {
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
-                    ui.removeCallbacks(longPress);
-                    if (dragging) prefs().edit().putInt("x", lp.x).putInt("y", lp.y).apply();
-                    else if (!longDone) openApp();
+                    if (dragging && overClose) {
+                        dismissed = true;
+                        hide();
+                    } else if (dragging) {
+                        prefs().edit().putInt("x", lp.x).putInt("y", lp.y).apply();
+                        hideClose();
+                    } else {
+                        openApp();
+                    }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
-                    ui.removeCallbacks(longPress);
+                    hideClose();
                     return true;
                 default:
                     return super.onTouchEvent(e);

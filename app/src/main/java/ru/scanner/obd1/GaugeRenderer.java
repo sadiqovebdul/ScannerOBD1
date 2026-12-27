@@ -52,64 +52,102 @@ public final class GaugeRenderer {
     /** Пороги температуры берутся из настроек приложения. */
     public double thHot = 100, thDanger = 108;
 
+    /** Красная зона шкалы оборотов начинается здесь. */
+    public double rpmRed = 6300;
+
+    private static final int TEAL_LIT = 0xFF22C3C3, TEAL_DIM = 0xFF168A8E, RED_ZONE = 0xFFE5382B;
+
     public void draw(Gfx g, float w, float h, State s) {
         float d = h;
+        boolean nums = d >= 240, nums2 = d >= 300;
         // малый круг (температура) рисуется первым: большой частично перекрывает его
         float r2 = 0.30f * d, cx2 = w - r2 - 0.01f * d, cy2 = 0.62f * d;
-        disc(g, cx2, cy2, r2, d);
+        dial(g, cx2, cy2, r2, d);
         double tMax = thDanger + 6;
         double tf = s.alive && s.ectOk ? clamp01((s.ectC - T_MIN) / (tMax - T_MIN)) : 0;
         Colors tc = new TempColor(tMax);
-        ticks(g, cx2, cy2, 0.283f * d, 0.036f * d, 20, 5, tf, tc, 0.006f * d);
-        arc(g, cx2, cy2, 0.212f * d, 0.042f * d, tf, tc);
+        int tn = 0;
+        for (double t = T_MIN; t <= tMax + 1e-6; t += 5) tn++;
+        double[] tp = new double[tn];
+        boolean[] tb = new boolean[tn];
+        String[] tl = new String[tn];
+        int ti = 0;
+        for (double t = T_MIN; t <= tMax + 1e-6; t += 5, ti++) {
+            tp[ti] = (t - T_MIN) / (tMax - T_MIN);
+            tb[ti] = Math.round(t) % 20 == 0;
+            tl[ti] = tb[ti] ? String.valueOf(Math.round(t)) : null;
+        }
+        scale(g, cx2, cy2, 0.262f * d, 0.032f * d, tp, tb, tf, tc, 0.0055f * d, (thHot - T_MIN) / (tMax - T_MIN), nums2 ? tl : null, 0.2f * d, 0.042f * d);
+        arc(g, cx2, cy2, 0.232f * d, 0.03f * d, tf, tc);
         String tt = s.alive && s.ectOk ? String.valueOf(Math.round(s.fahr ? s.ectC * 9 / 5 + 32 : s.ectC)) : "--";
         int tcol = s.alive && s.ectOk ? CYAN : CYAN_DIM;
-        g.text(tt, cx2, cy2 + 0.035f * d, 0.15f * d, tcol, true);
-        g.text(s.fahr ? "F\u00B0" : "C\u00B0", cx2, cy2 + 0.135f * d, 0.082f * d, CYAN_DIM, true);
+        g.text(tt, cx2, cy2 + 0.06f * d, 0.135f * d, tcol, true);
+        g.text(s.fahr ? "F\u00B0" : "C\u00B0", cx2, cy2 + 0.14f * d, 0.07f * d, CYAN_DIM, true);
 
         // большой круг (обороты и скорость)
         float cx = 0.5f * d, cy = 0.5f * d;
-        disc(g, cx, cy, 0.49f * d, d);
+        dial(g, cx, cy, 0.49f * d, d);
         double rf = s.alive ? clamp01(s.rpm / RPM_MAX) : 0;
-        ticks(g, cx, cy, 0.462f * d, 0.05f * d, 56, 8, rf, RPM_COLOR, 0.008f * d);
-        arc(g, cx, cy, 0.372f * d, 0.058f * d, rf, RPM_COLOR);
+        int n = 35;
+        double[] rp = new double[n + 1];
+        boolean[] rb = new boolean[n + 1];
+        String[] rl = new String[n + 1];
+        for (int i = 0; i <= n; i++) {
+            rp[i] = i / (double) n;
+            rb[i] = i % 5 == 0;
+            rl[i] = rb[i] ? String.valueOf(i / 5) : null;
+        }
+        scale(g, cx, cy, 0.432f * d, 0.045f * d, rp, rb, rf, RPM_COLOR, 0.007f * d, rpmRed / RPM_MAX, nums ? rl : null, 0.308f * d, 0.056f * d);
+        arc(g, cx, cy, 0.373f * d, 0.036f * d, rf, RPM_COLOR);
         String sp = s.alive ? String.valueOf(Math.min(999, Math.max(0, Math.round(s.speed)))) : "--";
         int col = s.alive ? CYAN : CYAN_DIM;
-        // «погасшие» сегменты 888 под цифрами, как на настоящем приборном ЖК
-        if (s.alive) sevenSeg(g, "888", cx, cy - 0.05f * d, 0.30f * d, 0.15f * d, 0.04f * d, 0x1426E0F0, false);
-        // цифры прижаты вправо в трёх разрядах, как на настоящем ЖК
+        // цифры прижаты вправо в трёх разрядах, как на настоящем ЖК; серые «погасшие» сегменты под ними
         String slots = s.alive ? ("   " + sp).substring(sp.length()) : sp;
-        sevenSeg(g, slots, cx, cy - 0.05f * d, 0.30f * d, 0.15f * d, 0.04f * d, col, s.alive);
-        g.text("km/h", cx, cy + 0.285f * d, 0.075f * d, CYAN_DIM, true);
+        if (s.alive) sevenSeg(g, "888", cx, cy - 0.02f * d, 0.255f * d, 0.13f * d, 0.036f * d, 0x1A22C3C3, false);
+        sevenSeg(g, slots, cx, cy - 0.02f * d, 0.255f * d, 0.13f * d, 0.036f * d, col, s.alive);
+        g.text("km/h", cx, cy + 0.255f * d, 0.065f * d, CYAN_DIM, true);
     }
 
-    /** Тёмный круг с мягким объёмом: ступенчатый радиальный градиент, обод и блик сверху. */
-    private static void disc(Gfx g, float cx, float cy, float r, float d) {
-        g.fillCircle(cx, cy, r + 0.012f * d, 0x55000000);                 // тень
-        g.fillCircle(cx, cy, r, 0xEC06090D);
+    /** Корпус как у приборной панели: металлический ободок, тёмный циферблат с лёгким объёмом и стеклянный блик. */
+    private static void dial(Gfx g, float cx, float cy, float r, float d) {
+        g.fillCircle(cx + 0.006f * d, cy + 0.012f * d, r + 0.012f * d, 0x66000000);      // тень
+        float bw = 0.045f * d;
+        for (int i = 0; i < 90; i++) {                                                      // ободок: свет сверху-слева
+            double a = Math.toRadians(i * 4 + 2);
+            double lit = 0.5 + 0.5 * Math.cos(a - Math.toRadians(225));
+            int c = mix(0xFF2B3134, 0xFFD3D9DC, lit * lit * 0.6 + lit * 0.4);
+            g.strokeArc(cx, cy, r - bw / 2f, i * 4, 4.8f, bw, c);
+        }
+        g.strokeCircle(cx, cy, r - bw, 0.008f * d, 0xFF05090A);
+        float fr = r - bw;
+        g.fillCircle(cx, cy, fr, 0xFF0B1113);
         int steps = 14;
         for (int i = 1; i <= steps; i++) {
-            double f = i / (double) steps;
-            int c = mix(0xFF1D2A38, 0xFF070B10, f);
-            g.fillCircle(cx - 0.03f * r * (float) (1 - f), cy - 0.05f * r * (float) (1 - f), r * (float) (1 - f * 0.92) + 0.02f * r, (0xEC << 24) | (c & 0xFFFFFF));
+            double f = 1 - i / (double) steps;
+            int c = mix(0xFF0B1113, 0xFF1F2B2E, 1 - f);
+            g.fillCircle(cx - 0.05f * fr * (float) (1 - f), cy - 0.08f * fr * (float) (1 - f), fr * (float) f + 0.1f * fr, c);
         }
-        g.strokeCircle(cx, cy, r - 0.006f * d, 0.012f * d, 0x3AFFFFFF);   // светлый обод
-        g.strokeCircle(cx, cy, r - 0.016f * d, 0.006f * d, 0x66000000);
-        g.strokeArc(cx, cy, r - 0.04f * d, 215f, 110f, 0.012f * d, 0x16FFFFFF); // блик
+        g.strokeArc(cx, cy, fr - 0.035f * d, 200f, 140f, 0.012f * d, 0x14FFFFFF);          // блик на стекле
     }
 
-    /** Риски по дуге: наполненные подсвечиваются цветом шкалы, остальные тусклые. */
-    private static void ticks(Gfx g, float cx, float cy, float rOut, float major, int count, int every, double fill, Colors c, float thick) {
-        for (int i = 0; i <= count; i++) {
-            double pos = i / (double) count;
-            boolean big = i % every == 0;
-            float len = big ? major : major * 0.55f;
-            double ang = Math.toRadians(START + pos * SWEEP);
+    /** Риски и цифры шкалы: наполненные риски горят цветом шкалы, красная зона всегда красная. */
+    private static void scale(Gfx g, float cx, float cy, float rOut, float major, double[] pos, boolean[] big, double fill, Colors c,
+                              float thick, double redFrom, String[] labels, float rLab, float lsize) {
+        for (int i = 0; i < pos.length; i++) {
+            double p = pos[i];
+            float len = big[i] ? major : major * 0.55f;
+            double ang = Math.toRadians(START + p * SWEEP);
             float ca = (float) Math.cos(ang), sa = (float) Math.sin(ang);
             float x0 = cx + ca * rOut, y0 = cy + sa * rOut, x1 = cx + ca * (rOut - len), y1 = cy + sa * (rOut - len);
-            float nx = -sa * thick * (big ? 0.75f : 0.45f), ny = ca * thick * (big ? 0.75f : 0.45f);
-            int col = pos <= fill + 1e-6 && fill > 0.002 ? (0xFF000000 | (c.at(pos) & 0xFFFFFF)) : (big ? 0x66FFFFFF : 0x33FFFFFF);
+            float k = big[i] ? 0.8f : 0.45f;
+            float nx = -sa * thick * k, ny = ca * thick * k;
+            boolean red = p >= redFrom - 1e-6;
+            boolean lit = fill > 0.002 && p <= fill + 1e-6;
+            int col = lit ? (0xFF000000 | (c.at(p) & 0xFFFFFF)) : (red ? RED_ZONE : (big[i] ? TEAL_LIT : TEAL_DIM));
             g.fillPoly(new float[]{x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny}, col);
+            if (labels != null && labels[i] != null) {
+                g.text(labels[i], cx + ca * rLab, cy + sa * rLab + lsize * 0.36f, lsize, red ? RED_ZONE : TEAL_LIT, false);
+            }
         }
     }
 
