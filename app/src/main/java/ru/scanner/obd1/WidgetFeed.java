@@ -92,6 +92,11 @@ public final class WidgetFeed {
         return 0;
     }
 
+    /** Значения для мини-табло поверх приложений: {жив (0/1), обороты, скорость, ОЖ в °C, ОЖ читается (0/1)}. */
+    public synchronized double[] gauge() {
+        return new double[]{alive ? 1 : 0, rpm, speed, ect, ectRaw >= 6 ? 1 : 0};
+    }
+
     public synchronized String summary() {
         return "ОЖ " + ectText() + " · " + rpmText() + " об/мин" + ("--".equals(consText()) ? "" : " · " + consText());
     }

@@ -70,6 +70,8 @@ public class MainActivity extends Activity {
     private Voice voice;
     private AlertEngine alerts;
     private volatile boolean bgOn = true;
+    private volatile boolean ovOn = false;
+    private FloatingGauge overlay;
     private boolean pausedPoll = false;
     private volatile long lastGoodMs = 0, lastWidgetMs = 0;
     private volatile boolean infoOk = false;
@@ -103,7 +105,16 @@ public class MainActivity extends Activity {
         updater.register();
         voice = new Voice(this);
         alerts = new AlertEngine(voice);
+        overlay = new FloatingGauge(getApplicationContext());
+        overlay.setOnHiddenByUser(new Runnable() {
+            @Override public void run() {
+                ovOn = false;
+                getSharedPreferences("widget", MODE_PRIVATE).edit().putBoolean("ovOn", false).apply();
+                if (!bgOn) ObdService.stop(MainActivity.this);
+            }
+        });
         loadWidgetCfg();
+        if (ovOn) ObdService.start(this);
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
@@ -116,6 +127,7 @@ public class MainActivity extends Activity {
         try {
             SharedPreferences p = getSharedPreferences("widget", MODE_PRIVATE);
             bgOn = p.getBoolean("bgOn", true);
+            ovOn = p.getBoolean("ovOn", false);
             String j = p.getString("cfg", "");
             if (!j.isEmpty()) applyWidgetCfg(new JSONObject(j));
         } catch (Exception ignored) {
@@ -130,6 +142,7 @@ public class MainActivity extends Activity {
         wf.fahr = o.optInt("f", 0) == 1;
         wf.last = o.optString("last", "");
         if (alerts != null) alerts.configure(o);
+        if (overlay != null) overlay.setThresholds(wf.thHot, wf.thDanger);
         if (voice != null) voice.setVolume(o.optInt("vv", 100) / 100f);
     }
 
@@ -154,6 +167,14 @@ public class MainActivity extends Activity {
         if (ok) {
             wf.feed(regs);
             lastGoodMs = now;
+        }
+        if (ovOn && overlay != null) {
+            if (ok) {
+                double[] g = wf.gauge();
+                overlay.push(g[0] > 0, g[1], g[2], g[3], g[4] > 0, wf.fahr);
+            } else if (now - lastGoodMs > 3000) {
+                overlay.push(false, 0, 0, 0, false, wf.fahr);
+            }
         }
         if (now - lastWidgetMs < 1500) return;
         lastWidgetMs = now;
@@ -528,11 +549,54 @@ public class MainActivity extends Activity {
                     if (on) {
                         askNotifications();
                         ObdService.start(MainActivity.this);
-                    } else {
+                    } else if (!ovOn) {
                         ObdService.stop(MainActivity.this);
                     }
                 }
             });
+        }
+
+        /** Мини-табло поверх других приложений. Возвращает on / perm (нужно разрешение) / off. */
+        @JavascriptInterface
+        public String overlay(final boolean on) {
+            ovOn = on;
+            getSharedPreferences("widget", MODE_PRIVATE).edit().putBoolean("ovOn", on).apply();
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (on) {
+                        if (!FloatingGauge.canDraw(MainActivity.this)) {
+                            FloatingGauge.askPermission(MainActivity.this);
+                        } else {
+                            askNotifications();
+                            ObdService.start(MainActivity.this);
+                        }
+                    } else {
+                        if (overlay != null) overlay.hide();
+                        if (!bgOn) ObdService.stop(MainActivity.this);
+                    }
+                }
+            });
+            return overlayState();
+        }
+
+        @JavascriptInterface
+        public String overlayState() {
+            if (!ovOn) return "off";
+            return FloatingGauge.canDraw(MainActivity.this) ? "on" : "perm";
+        }
+
+        /** Размер табло: 0 малый, 1 средний, 2 большой. */
+        @JavascriptInterface
+        public void overlaySize(final int idx) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { if (overlay != null) overlay.setSize(idx); }
+            });
+        }
+
+        @JavascriptInterface
+        public int overlaySizeGet() {
+            return overlay == null ? 1 : overlay.sizeIndex();
         }
 
         @JavascriptInterface
@@ -674,6 +738,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         visible = true;
+        if (overlay != null) overlay.hide();
+        if (ovOn && FloatingGauge.canDraw(this)) ObdService.start(this);
         if (web != null) web.onResume();
         if (pausedPoll) {
             pausedPoll = false;
@@ -686,7 +752,8 @@ public class MainActivity extends Activity {
         visible = false;
         if (web != null) web.onPause();
         // без фоновой работы система всё равно заморозит приложение: не опрашиваем и не говорим в свёрнутом виде
-        if (!(bgOn && ObdService.isRunning()) && !isFinishing()) {
+        if (ovOn && overlay != null && !isFinishing() && FloatingGauge.canDraw(this)) overlay.show();
+        if (!((bgOn || ovOn) && ObdService.isRunning()) && !isFinishing()) {
             generation++;
             pausedPoll = true;
             ObdWidget.markStale(getApplicationContext());
@@ -704,7 +771,7 @@ public class MainActivity extends Activity {
             @Override
             public void onReceiveValue(String value) {
                 if ("true".equals(value)) return;
-                if (bgOn && ObdService.isRunning()) moveTaskToBack(true);
+                if ((bgOn || ovOn) && ObdService.isRunning()) moveTaskToBack(true);
                 else finish();
             }
         });
@@ -713,6 +780,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         generation++;
+        if (overlay != null) overlay.hide();
         ObdService.stop(this);
         ObdWidget.markStale(getApplicationContext());
         if (voice != null) voice.shutdown();
