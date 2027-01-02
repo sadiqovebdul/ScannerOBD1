@@ -27,7 +27,7 @@ public class ModbusClient {
     }
 
     private static final int OK = 0, EXC = 1, BAD = 2, TIMEOUT = 3;
-    private static final int RESP_TIMEOUT_MS = 700;
+    private static final int RESP_TIMEOUT_MS = 1600;   // короткий сбой Wi-Fi не должен рвать соединение: оборванное «в воздухе» оно зависает в адаптере
     private static final int CONNECT_TIMEOUT_MS = 2000;
     private static final long RECONNECT_MS = 1500;
 

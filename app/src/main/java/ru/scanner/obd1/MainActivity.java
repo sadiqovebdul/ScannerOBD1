@@ -506,6 +506,8 @@ public class MainActivity extends Activity {
             sb.append("; адаптер ").append(ip).append(": порт 502 — ").append(p502 == null ? "открыт" : p502);
             sb.append(", порт 80 — ").append(p80 == null ? "открыт" : p80);
             addLog(sb.toString());
+            if (p502 != null && p80 == null) addLog("Адаптер включён, но порт данных завис: выключите и включите зажигание");
+            else if (p502 != null && p80 != null) addLog("Адаптер не отвечает совсем: проверьте питание адаптера и сигнал Wi-Fi");
         } catch (RuntimeException e) {
             addLog("Диагностика не удалась: " + e);
         }
