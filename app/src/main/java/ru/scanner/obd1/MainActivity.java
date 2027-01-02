@@ -67,6 +67,8 @@ public class MainActivity extends Activity {
     private volatile int appliedMode = -1;
     private volatile boolean visible = true;
     static volatile boolean foreground = false;
+    /** Когда последний раз адаптер ответил на опрос (для фоновых проверок: не мешать живой связи). */
+    static volatile long lastOkAt = 0;
     private volatile Network wifiNet;
     private volatile Network cbNet;
     private volatile String phoneIp = "", gwIp = "";
@@ -347,6 +349,16 @@ public class MainActivity extends Activity {
         int modeTries = 0;
         String target = null;
         Network bound = null;
+        boolean renewed = false;
+        WifiManager.WifiLock wlock = null;
+        try {
+            WifiManager wmg = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            wlock = wmg.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "obd1:link");
+            wlock.setReferenceCounted(false);
+            wlock.acquire();
+        } catch (RuntimeException e) {
+            wlock = null;
+        }
         boolean everOk = false;
         int fails = 0;
         synchronized (this) {
@@ -430,6 +442,8 @@ public class MainActivity extends Activity {
             }
             if (ok) {
                 fails = 0;
+                renewed = false;
+                lastOkAt = System.currentTimeMillis();
                 if (!everOk) {
                     everOk = true;
                     addLog("Данные идут: " + target + ", функция " + mc.functionCode() + (mc.blockMode() ? ", блоком" : ", по одному"));
@@ -438,6 +452,14 @@ public class MainActivity extends Activity {
             } else {
                 fails++;
                 if (!mc.lastErr.isEmpty()) addLog(mc.lastErr);
+                if (fails >= 6 && !renewed && w != null) {
+                    // Wi-Fi «подключён», а данных нет: перезапрашиваем сеть у системы и привязываем сокеты заново
+                    renewed = true;
+                    addLog("Связь пропала при живом Wi-Fi: переподключаю сокеты");
+                    renewWifi();
+                    bound = null;
+                    mc.close();
+                }
                 if (!manual && fails >= 12) {
                     addLog("Нет данных от " + target + ", ищу заново");
                     target = null;
@@ -449,6 +471,23 @@ public class MainActivity extends Activity {
             if (!sleepMs(ok ? 200 : 300)) break;
         }
         mc.close();
+        if (wlock != null) {
+            try { if (wlock.isHeld()) wlock.release(); } catch (RuntimeException ignored) { }
+        }
+    }
+
+    /** Отпускает и заново запрашивает сеть Wi-Fi: помогает, когда система «забыла» про сеть без интернета. */
+    private void renewWifi() {
+        try {
+            if (cm != null && netCb != null) cm.unregisterNetworkCallback(netCb);
+        } catch (RuntimeException ignored) {
+        }
+        cbNet = null;
+        try {
+            if (cm != null) cm.bindProcessToNetwork(null);
+        } catch (RuntimeException ignored) {
+        }
+        bindWifi();
     }
 
     private static boolean sleepMs(long ms) {

@@ -33,6 +33,8 @@ public class AutoOpenReceiver extends BroadcastReceiver {
     private static final String PREFS = "widget";
     private static final String CH = "obd_found";
     private static final long DEBOUNCE_MS = 90_000;
+    private static final long PROBE_GAP_MS = 60_000;
+    private static long lastProbeAt;
 
     static PendingIntent pending(Context c) {
         Intent i = new Intent(c, AutoOpenReceiver.class).setAction(ACTION_NET);
@@ -75,6 +77,14 @@ public class AutoOpenReceiver extends BroadcastReceiver {
             return;
         }
         if (!ACTION_NET.equals(a) || MainActivity.foreground) return;
+        // приложение уже держит связь с адаптером (фон/служба): лишние соединения адаптеру вредны
+        if (System.currentTimeMillis() - MainActivity.lastOkAt < 15_000) return;
+        // событий сети много (например, когда запускается музыка): проверяем не чаще раза в минуту
+        synchronized (AutoOpenReceiver.class) {
+            long t = System.currentTimeMillis();
+            if (t - lastProbeAt < PROBE_GAP_MS) return;
+            lastProbeAt = t;
+        }
         final SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
         if (now - p.getLong("autoOpenAt", 0) < DEBOUNCE_MS) return;
@@ -117,6 +127,7 @@ public class AutoOpenReceiver extends BroadcastReceiver {
                 try {
                     n.bindSocket(s);
                     s.connect(new InetSocketAddress(ip, 502), 1500);
+                    try { s.setSoLinger(true, 0); } catch (Exception ignored) { }
                     return true;
                 } catch (Exception ignored) {
                 } finally {

@@ -67,6 +67,7 @@ public class ModbusClient {
         try {
             if (b != null) b.bind(s);
             s.connect(new InetSocketAddress(ip, port), timeoutMs);
+            try { s.setSoLinger(true, 0); } catch (IOException ignored) { }
             return null;
         } catch (java.net.SocketTimeoutException e) {
             return "нет ответа";
@@ -82,6 +83,8 @@ public class ModbusClient {
 
     public synchronized void close() {
         if (sock != null) {
+            // RST вместо FIN: адаптер на ESP8266 обслуживает одного клиента и сразу освобождает место
+            try { sock.setSoLinger(true, 0); } catch (IOException ignored) { }
             try { sock.close(); } catch (IOException ignored) { }
         }
         sock = null;
@@ -108,6 +111,7 @@ public class ModbusClient {
             if (binder != null) binder.bind(s);
             s.connect(new InetSocketAddress(ip, port), CONNECT_TIMEOUT_MS);
             s.setTcpNoDelay(true);
+            try { s.setKeepAlive(true); } catch (IOException ignored) { }
             s.setSoTimeout(RESP_TIMEOUT_MS);
             sock = s;
             in = s.getInputStream();
