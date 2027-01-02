@@ -452,6 +452,10 @@ public class MainActivity extends Activity {
             } else {
                 fails++;
                 if (!mc.lastErr.isEmpty()) addLog(mc.lastErr);
+                if (fails == 4 && System.currentTimeMillis() - diagAt > 30000) {
+                    diagAt = System.currentTimeMillis();
+                    diagnose(w, target != null ? target : "192.168.4.1");
+                }
                 if (fails >= 6 && !renewed && w != null) {
                     // Wi-Fi «подключён», а данных нет: перезапрашиваем сеть у системы и привязываем сокеты заново
                     renewed = true;
@@ -473,6 +477,37 @@ public class MainActivity extends Activity {
         mc.close();
         if (wlock != null) {
             try { if (wlock.isHeld()) wlock.release(); } catch (RuntimeException ignored) { }
+        }
+    }
+
+    private volatile long diagAt;
+
+    /** Одной строкой в журнал: что в этот момент с сетью телефона и отвечает ли адаптер на портах 502 и 80. */
+    private void diagnose(final Network w, String ip) {
+        try {
+            StringBuilder sb = new StringBuilder("Диагностика: ");
+            Network act = cm == null ? null : cm.getActiveNetwork();
+            NetworkCapabilities ac = act == null ? null : cm.getNetworkCapabilities(act);
+            sb.append("основная сеть — ");
+            sb.append(ac == null ? "нет" : ac.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "Wi-Fi" : ac.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? "мобильная" : "другая");
+            NetworkCapabilities wc = cm == null ? null : cm.getNetworkCapabilities(w);
+            if (wc != null) sb.append(", у Wi-Fi интернет-проверка ").append(wc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? "пройдена" : "не пройдена");
+            try {
+                WifiManager wmg = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                int rssi = wmg.getConnectionInfo().getRssi();
+                if (rssi > -127 && rssi < 0) sb.append(", сигнал ").append(rssi).append(" дБм");
+            } catch (RuntimeException ignored) {
+            }
+            ModbusClient.SocketBinder b = new ModbusClient.SocketBinder() {
+                @Override public void bind(Socket sock) throws IOException { w.bindSocket(sock); }
+            };
+            String p502 = ModbusClient.probe(ip, 502, 1200, b);
+            String p80 = ModbusClient.probe(ip, 80, 1200, b);
+            sb.append("; адаптер ").append(ip).append(": порт 502 — ").append(p502 == null ? "открыт" : p502);
+            sb.append(", порт 80 — ").append(p80 == null ? "открыт" : p80);
+            addLog(sb.toString());
+        } catch (RuntimeException e) {
+            addLog("Диагностика не удалась: " + e);
         }
     }
 
